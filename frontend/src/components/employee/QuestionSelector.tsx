@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { Send, Plus, CheckCircle2, Clock, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
 import { QuestionData } from '../../types';
+import { Button } from '../ui/Button';
 
 interface QuestionSelectorProps {
   questions: QuestionData[];
   readOnly: boolean;
   sending: boolean;
-  onSend: (questionIds: string[], customQuestions: Array<{ question: string; relatedItemId: string }>) => Promise<void>;
+  onSend: (
+    questionIds: string[],
+    customQuestions: Array<{ question: string; relatedItemId: string }>
+  ) => Promise<void>;
 }
 
 export function QuestionSelector({
@@ -20,7 +24,9 @@ export function QuestionSelector({
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [customDraft, setCustomDraft] = useState('');
-  const [customList, setCustomList] = useState<Array<{ question: string; relatedItemId: string }>>([]);
+  const [customList, setCustomList] = useState<
+    Array<{ question: string; relatedItemId: string }>
+  >([]);
 
   function toggleId(id: string) {
     setSelectedIds((prev) =>
@@ -46,65 +52,73 @@ export function QuestionSelector({
     setCustomList([]);
   }
 
+  const totalSelected = selectedIds.length + customList.length;
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="rounded-2xl border border-white/10 bg-[#111827] p-6 shadow-lg">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Clarification Questions</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Select AI-suggested questions or add your own, then send them to the client.
+          <h2 className="font-display text-base font-bold text-[#F8FAFC]">
+            Clarification Questions
+          </h2>
+          <p className="mt-0.5 text-xs text-[#94A3B8]">
+            Select suggested clarification questions or write your own, then send them to the
+            client.
           </p>
         </div>
 
-        {!readOnly && (selectedIds.length > 0 || customList.length > 0) && (
-          <button
-            type="button"
-            disabled={sending}
+        {!readOnly && totalSelected > 0 && (
+          <Button
+            variant="primary"
+            size="sm"
+            loading={sending}
             onClick={handleSend}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-60 transition cursor-pointer"
           >
-            <Send className="h-3.5 w-3.5" />
-            {sending
-              ? 'Sending...'
-              : `Send ${selectedIds.length + customList.length} to Client`}
-          </button>
+            {!sending && <Send className="h-3.5 w-3.5" />}
+            {sending ? 'Sending...' : `Send ${totalSelected} to Client`}
+          </Button>
         )}
       </div>
 
-      {/* AI-Suggested (Unsent) */}
+      {/* Suggested (Unsent) */}
       {!readOnly && (
         <div className="mt-5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-purple-700">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#22D3EE]">
             <Sparkles className="h-3.5 w-3.5" />
-            AI-Suggested Drafts ({unsent.length})
+            Suggested Drafts ({unsent.length})
           </div>
           {unsent.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-500 italic">
-              All AI-suggested questions have been sent.
+            <p className="mt-2.5 text-xs text-[#64748B] italic">
+              All suggested clarification questions have already been sent.
             </p>
           ) : (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-3 space-y-2.5">
               {unsent.map((q) => {
                 const checked = selectedIds.includes(q.id);
                 return (
                   <label
                     key={q.id}
-                    className={`flex items-start gap-3 rounded-xl border p-3 text-sm cursor-pointer transition ${
+                    className={`flex items-start gap-3 rounded-xl border p-3.5 text-sm cursor-pointer transition ${
                       checked
-                        ? 'border-purple-400 bg-purple-50/70'
-                        : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
+                        ? 'border-[#8B5CF6]/55 bg-[#8B5CF6]/10'
+                        : 'border-white/[0.08] bg-[#0D1220] hover:border-white/20'
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleId(q.id)}
-                      className="mt-1 h-4 w-4 rounded border-slate-300 text-purple-600 focus:ring-purple-500"
+                      className="mt-1 h-4 w-4 rounded border-white/20 bg-[#111827] accent-[#8B5CF6]"
                     />
-                    <div className="flex-1">
-                      <p className="text-slate-800">{q.question}</p>
-                      <span className="mt-1 inline-block text-[11px] font-medium text-slate-500">
-                        Resolves item: <code className="text-purple-700">{q.relatedItemId}</code>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-[#F8FAFC] leading-snug">
+                        {q.question}
+                      </p>
+                      <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
+                        Resolves:
+                        <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#22D3EE]">
+                          {q.relatedItemId}
+                        </code>
                       </span>
                     </div>
                   </label>
@@ -114,45 +128,46 @@ export function QuestionSelector({
           )}
 
           {/* Custom questions */}
-          <div className="mt-4">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="mt-5">
+            <label
+              htmlFor="custom-question-input"
+              className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]"
+            >
               Add Custom Question
             </label>
-            <div className="mt-1.5 flex gap-2">
+            <div className="mt-2 flex gap-2">
               <input
+                id="custom-question-input"
                 type="text"
                 value={customDraft}
                 onChange={(e) => setCustomDraft(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     addCustom();
                   }
                 }}
-                placeholder="e.g., Do you already own a domain name and logo?"
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-200"
+                placeholder="e.g., Do you already own a domain name and brand guidelines?"
+                className="flex-1 h-10 rounded-xl border border-white/10 bg-[#0D1220] px-3.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#8B5CF6] focus:outline-none transition"
               />
-              <button
-                type="button"
-                onClick={addCustom}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
+              <Button variant="secondary" size="md" onClick={addCustom}>
                 <Plus className="h-3.5 w-3.5" />
                 Add
-              </button>
+              </Button>
             </div>
             {customList.length > 0 && (
-              <ul className="mt-2.5 space-y-1.5">
+              <ul className="mt-3 space-y-2">
                 {customList.map((cq, idx) => (
                   <li
                     key={idx}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-xs text-purple-900"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 px-3.5 py-2 text-xs text-[#E2E8F0]"
                   >
                     <span>{cq.question}</span>
                     <button
                       type="button"
                       onClick={() => removeCustom(idx)}
-                      className="text-purple-600 hover:text-red-600 cursor-pointer"
+                      aria-label="Remove custom question"
+                      className="rounded p-1 text-[#94A3B8] hover:text-red-400 hover:bg-white/[0.06] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -166,30 +181,30 @@ export function QuestionSelector({
 
       {/* Sent & Answered */}
       {sent.length > 0 && (
-        <div className="mt-6 border-t border-slate-200 pt-5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="mt-6 border-t border-white/[0.08] pt-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
             Sent to Client ({sent.length})
           </div>
-          <div className="mt-2.5 space-y-2.5">
+          <div className="mt-3 space-y-2.5">
             {sent.map((q) => (
               <div
                 key={q.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm"
+                className="rounded-xl border border-white/[0.08] bg-[#0D1220] p-4 text-sm"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium text-slate-900">{q.question}</p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-medium text-[#F8FAFC] text-[13px]">{q.question}</p>
                   {q.status === 'ANSWERED' ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
                       <CheckCircle2 className="h-3 w-3" /> Answered
                     </span>
                   ) : (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
                       <Clock className="h-3 w-3" /> Pending
                     </span>
                   )}
                 </div>
                 {q.response && (
-                  <p className="mt-2 rounded-lg border border-emerald-200 bg-white p-2.5 text-sm text-slate-800">
+                  <p className="mt-2.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs leading-relaxed text-[#E2E8F0]">
                     {q.response.answerText}
                   </p>
                 )}

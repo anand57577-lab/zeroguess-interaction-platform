@@ -1,23 +1,36 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
   AlertTriangle,
-  RefreshCw,
-  MessageSquare,
+  ArrowLeft,
+  Calendar,
   CheckCircle2,
   Clock,
   Lock,
+  MessageSquare,
+  RefreshCw,
+  Send,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client';
-import { Layout } from '../../components/Layout';
+import { Layout, LayoutNotification } from '../../components/Layout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { BriefPrintable } from '../../components/BriefPrintable';
-import { AnalysisSkeleton } from '../../components/Skeletons';
+import { ProjectCommunication } from '../../components/ProjectCommunication';
+import { ActivityTimeline } from '../../components/ActivityTimeline';
+import { AnalysisSkeleton, DetailPageSkeleton } from '../../components/Skeletons';
+import { Button } from '../../components/ui/Button';
+import { ErrorState } from '../../components/ui/States';
 import { useToast } from '../../context/ToastContext';
+import { getFriendlyErrorMessage } from '../../lib/errors';
 import { ClientRequestDetailData } from '../../types';
 
-const STATUS_STEPS = ['SUBMITTED', 'ANALYZED', 'AWAITING_CLIENT', 'UNDER_REVIEW', 'APPROVED'];
+const STATUS_STEPS = [
+  { key: 'SUBMITTED', label: 'Submitted' },
+  { key: 'ANALYZED', label: 'Processing' },
+  { key: 'AWAITING_CLIENT', label: 'Awaiting Response' },
+  { key: 'UNDER_REVIEW', label: 'Under Review' },
+  { key: 'APPROVED', label: 'Approved' },
+];
 
 export function ClientRequestDetail() {
   const { id } = useParams<{ id: string }>();
@@ -25,17 +38,23 @@ export function ClientRequestDetail() {
 
   const [request, setRequest] = useState<ClientRequestDetailData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   async function loadDetail() {
     if (!id) return;
+    setLoadError(null);
     try {
       const res = await apiFetch<{ request: ClientRequestDetailData }>(`/api/requests/${id}`);
       setRequest(res.request);
+      setUnreadMessages(res.request.unreadMessagesCount ?? 0);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Could not load request', 'error');
+      const msg = getFriendlyErrorMessage(err, 'load');
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -50,7 +69,7 @@ export function ClientRequestDetail() {
     e.preventDefault();
     const answerText = (answers[questionId] || '').trim();
     if (answerText.length < 2) {
-      showToast('Please write a clear answer before submitting.', 'error');
+      showToast('Please enter a clear answer before submitting.', 'error');
       return;
     }
 
@@ -60,11 +79,11 @@ export function ClientRequestDetail() {
         method: 'POST',
         body: JSON.stringify({ answerText }),
       });
-      showToast('Answer submitted!', 'success');
+      showToast('Your response has been saved.', 'success');
       setAnswers((prev) => ({ ...prev, [questionId]: '' }));
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to submit answer', 'error');
+      showToast(getFriendlyErrorMessage(err, 'save'), 'error');
     } finally {
       setSubmittingId(null);
     }
@@ -75,225 +94,398 @@ export function ClientRequestDetail() {
     setRetrying(true);
     try {
       await apiFetch(`/api/requests/${id}/retry-analysis`, { method: 'POST' });
-      showToast('Analysis completed successfully!', 'success');
+      showToast('Analysis completed successfully.', 'success');
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Retry failed', 'error');
+      showToast(getFriendlyErrorMessage(err, 'analysis'), 'error');
     } finally {
       setRetrying(false);
     }
   }
 
+  const pendingQuestions = useMemo(
+    () => request?.questions.filter((q) => q.status === 'PENDING') ?? [],
+    [request]
+  );
+  const answeredQuestions = useMemo(
+    () => request?.questions.filter((q) => q.status === 'ANSWERED') ?? [],
+    [request]
+  );
+
+  const notifications: LayoutNotification[] = useMemo(
+    () =>
+      request
+        ? pendingQuestions.map((q) => ({
+            id: q.id,
+            title: request.title,
+            subtitle: q.question,
+            to: `/client/requests/${request.id}`,
+          }))
+        : [],
+    [request, pendingQuestions]
+  );
+
   if (loading) {
     return (
-      <Layout>
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 w-40 rounded bg-slate-200" />
-          <div className="h-32 rounded-2xl bg-white border border-slate-200" />
-        </div>
+      <Layout
+        breadcrumbs={[
+          { label: 'Project Requests', to: '/client' },
+          { label: 'Loading...' },
+        ]}
+      >
+        <DetailPageSkeleton />
       </Layout>
     );
   }
 
   if (!request) {
     return (
-      <Layout>
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
-          <h1 className="text-lg font-bold text-slate-900">Request not found</h1>
-          <Link to="/client" className="mt-4 inline-block text-sm font-semibold text-purple-600">
-            ← Back to Dashboard
-          </Link>
+      <Layout
+        breadcrumbs={[
+          { label: 'Project Requests', to: '/client' },
+          { label: 'Unavailable' },
+        ]}
+      >
+        <div className="space-y-4">
+          {loadError ? (
+            <ErrorState message={loadError} onRetry={loadDetail} />
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-[#111827] p-10 text-center">
+              <h1 className="font-display text-lg font-bold text-[#F8FAFC]">
+                Project request not found
+              </h1>
+              <p className="mt-1 text-sm text-[#94A3B8]">
+                This request may have been removed or you may not have access to view it.
+              </p>
+              <Link
+                to="/client"
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#22D3EE] hover:underline"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Project Requests
+              </Link>
+            </div>
+          )}
         </div>
       </Layout>
     );
   }
 
-  const pendingQuestions = request.questions.filter((q) => q.status === 'PENDING');
-  const answeredQuestions = request.questions.filter((q) => q.status === 'ANSWERED');
-  const currentStepIdx = STATUS_STEPS.indexOf(request.status);
+  const currentStepIdx = STATUS_STEPS.findIndex((s) => s.key === request.status);
 
   return (
-    <Layout>
-      <Link
-        to="/client"
-        className="no-print inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-purple-700 transition"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Requests
-      </Link>
+    <Layout
+      breadcrumbs={[
+        { label: 'Project Requests', to: '/client' },
+        { label: request.title },
+      ]}
+      notifications={notifications}
+    >
+      <div className="space-y-6">
+        <Link
+          to="/client"
+          className="no-print inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8] hover:text-[#F8FAFC] transition"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Project Requests
+        </Link>
 
-      {/* Header & Progress */}
-      <div className="no-print mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-slate-900">{request.title}</h1>
-              <StatusBadge status={request.status} />
+        {/* Header & Progress */}
+        <section className="no-print rounded-2xl border border-white/10 bg-[#111827] p-6 shadow-lg">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC]">
+                  {request.title}
+                </h1>
+                <StatusBadge status={request.status} perspective="client" />
+              </div>
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#94A3B8]">
+                <Calendar className="h-3.5 w-3.5 text-[#64748B]" />
+                Submitted {new Date(request.createdAt).toLocaleString()}
+              </p>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Submitted {new Date(request.createdAt).toLocaleString()}
+          </div>
+
+          {/* Workflow Stepper */}
+          {request.status !== 'ANALYSIS_FAILED' && (
+            <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {STATUS_STEPS.map((step, idx) => {
+                const completed = idx <= currentStepIdx;
+                const current = idx === currentStepIdx;
+                return (
+                  <div key={step.key} className="flex flex-col gap-1.5">
+                    <div
+                      className={`h-1.5 rounded-full transition-colors ${
+                        completed
+                          ? 'bg-gradient-to-r from-[#8B5CF6] to-[#22D3EE]'
+                          : 'bg-white/[0.08]'
+                      }`}
+                    />
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        current
+                          ? 'text-[#22D3EE]'
+                          : completed
+                          ? 'text-[#CBD5E1]'
+                          : 'text-[#64748B]'
+                      }`}
+                    >
+                      {step.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Client Project Status Transparency */}
+          <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-white/[0.08] pt-5">
+            <div className="rounded-xl border border-white/[0.07] bg-[#0D1220] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Current Status
+              </p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <StatusBadge status={request.status} perspective="client" />
+              </div>
+              <p className="mt-1.5 text-[11px] text-[#94A3B8]">
+                Last updated {new Date(request.updatedAt).toLocaleString()}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-[#0D1220] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Pending Client Action
+              </p>
+              <p className="mt-1.5 text-xs font-semibold text-[#F8FAFC]">
+                {request.status === 'ANALYSIS_FAILED'
+                  ? 'Retry analysis required'
+                  : pendingQuestions.length > 0
+                  ? `${pendingQuestions.length} clarification ${
+                      pendingQuestions.length === 1 ? 'question' : 'questions'
+                    } to answer`
+                  : unreadMessages > 0
+                  ? `${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'}`
+                  : 'No action needed right now'}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-[#0D1220] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Next Step
+              </p>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#CBD5E1]">
+                {request.nextStep ||
+                  (pendingQuestions.length > 0
+                    ? 'Answer the clarification questions below to finalize your brief.'
+                    : request.approvedBrief
+                    ? 'Your approved brief is ready to download or print.'
+                    : 'Project manager review is underway.')}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/[0.07] bg-[#0D1220] p-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                Latest Team Update
+              </p>
+              {request.latestEmployeeUpdate ? (
+                <div className="mt-1.5 space-y-1">
+                  <p className="text-xs text-[#E2E8F0] line-clamp-2">
+                    {request.latestEmployeeUpdate.content}
+                  </p>
+                  <p className="text-[10px] text-[#64748B]">
+                    {request.latestEmployeeUpdate.senderName} ·{' '}
+                    {new Date(request.latestEmployeeUpdate.createdAt).toLocaleDateString()}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-1.5 text-xs text-[#64748B]">
+                  No direct message updates yet.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Analysis Unavailable Recovery */}
+          {request.status === 'ANALYSIS_FAILED' && (
+            <div className="mt-6">
+              {retrying ? (
+                <AnalysisSkeleton message="Retrying requirement analysis..." />
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+                  <div className="flex items-start gap-3 text-sm">
+                    <AlertTriangle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-[#F8FAFC]">
+                        AI analysis is temporarily unavailable
+                      </p>
+                      <p className="text-xs text-red-200/90 mt-0.5">
+                        Your original project request has been saved safely. Retry analysis when
+                        you’re ready.
+                      </p>
+                    </div>
+                  </div>
+                  <Button variant="danger" size="sm" onClick={handleRetryAnalysis}>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry Analysis
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Immutable Original Request */}
+          <div className="mt-6 border-t border-white/[0.08] pt-5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
+              <Lock className="h-3.5 w-3.5 text-[#22D3EE]" />
+              Original Request (Immutable)
+            </div>
+            <p className="mt-2.5 rounded-xl border border-white/[0.07] bg-[#0D1220] p-4 text-sm leading-relaxed text-[#CBD5E1] whitespace-pre-wrap">
+              {request.originalText}
             </p>
           </div>
-        </div>
+        </section>
 
-        {/* Status progress */}
-        {request.status !== 'ANALYSIS_FAILED' && (
-          <div className="mt-6 grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {STATUS_STEPS.map((step, idx) => {
-              const active = idx <= currentStepIdx;
-              return (
-                <div key={step} className="flex flex-col gap-1">
-                  <div
-                    className={`h-1.5 rounded-full ${
-                      active ? 'bg-purple-600' : 'bg-slate-200'
-                    }`}
-                  />
-                  <span
-                    className={`text-[11px] font-semibold ${
-                      active ? 'text-purple-700' : 'text-slate-400'
-                    }`}
-                  >
-                    {step.replace('_', ' ')}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+        {/* Approved Final Brief (Light Document Surface) */}
+        {request.approvedBrief && (
+          <section aria-label="Approved Final Brief">
+            <BriefPrintable
+              title={request.title}
+              originalText={request.originalText}
+              brief={request.approvedBrief}
+            />
+          </section>
         )}
 
-        {/* Analysis Failed Recovery */}
-        {request.status === 'ANALYSIS_FAILED' && (
-          <div className="mt-5">
-            {retrying ? (
-              <AnalysisSkeleton message="Retrying AI analysis..." />
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4">
-                <div className="flex items-start gap-2.5 text-sm text-red-900">
-                  <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
-                  <div>
-                    <p className="font-semibold">AI analysis failed</p>
-                    <p className="text-xs text-red-700 mt-0.5">
-                      Your original request is safely saved. Retry the analysis to generate your structured brief.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRetryAnalysis}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition cursor-pointer"
+        {/* Pending Clarification Questions */}
+        {pendingQuestions.length > 0 && (
+          <section
+            aria-labelledby="pending-questions-heading"
+            className="no-print rounded-2xl border border-amber-500/30 bg-[#111827] p-6 shadow-lg"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/15 text-amber-300">
+                <MessageSquare className="h-4 w-4" />
+              </span>
+              <div>
+                <h2
+                  id="pending-questions-heading"
+                  className="font-display text-base font-bold text-[#F8FAFC]"
                 >
-                  <RefreshCw className="h-4 w-4" />
-                  Retry Analysis
-                </button>
+                  Pending Clarification Questions ({pendingQuestions.length})
+                </h2>
+                <p className="text-xs text-[#94A3B8]">
+                  Your delivery lead needs these details to finalize your brief without guesswork.
+                </p>
               </div>
-            )}
-          </div>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              {pendingQuestions.map((q, index) => (
+                <form
+                  key={q.id}
+                  onSubmit={(e) => handleAnswer(e, q.id)}
+                  className="rounded-xl border border-white/10 bg-[#0D1220] p-4 sm:p-5"
+                >
+                  <label
+                    htmlFor={`answer-${q.id}`}
+                    className="block text-sm font-semibold text-[#F8FAFC]"
+                  >
+                    <span className="mr-2 text-xs font-bold text-amber-300 tabular-nums">
+                      Q{index + 1}.
+                    </span>
+                    {q.question}
+                  </label>
+                  <textarea
+                    id={`answer-${q.id}`}
+                    name={`answer-${q.id}`}
+                    rows={3}
+                    required
+                    value={answers[q.id] || ''}
+                    onChange={(e) =>
+                      setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                    }
+                    placeholder="Provide a clear, specific answer..."
+                    className="mt-3 block w-full rounded-xl border border-white/10 bg-[#111827] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#8B5CF6] focus:outline-none transition"
+                  />
+                  <div className="mt-3 flex justify-end">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      loading={submittingId === q.id}
+                    >
+                      {!submittingId && <Send className="h-3.5 w-3.5" />}
+                      {submittingId === q.id ? 'Submitting...' : 'Submit Answer'}
+                    </Button>
+                  </div>
+                </form>
+              ))}
+            </div>
+          </section>
         )}
 
-        {/* Original Request Text */}
-        <div className="mt-6 border-t border-slate-200 pt-5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <Lock className="h-3.5 w-3.5" />
-            Original Request (Immutable)
+        {/* Waiting Status Banner */}
+        {!request.approvedBrief &&
+          pendingQuestions.length === 0 &&
+          request.status !== 'ANALYSIS_FAILED' && (
+            <div className="no-print flex items-start sm:items-center gap-3.5 rounded-2xl border border-white/10 bg-[#111827] p-5 text-sm text-[#CBD5E1]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#22D3EE]/25 bg-[#22D3EE]/10 text-[#22D3EE]">
+                <Clock className="h-4 w-4" />
+              </span>
+              <span>
+                Your project manager is reviewing the structured requirements. You’ll see
+                clarification questions here if anything needs confirmation, or your finalized brief
+                once approved.
+              </span>
+            </div>
+          )}
+
+        {/* Answered Questions History */}
+        {answeredQuestions.length > 0 && (
+          <section
+            aria-labelledby="answered-questions-heading"
+            className="no-print rounded-2xl border border-white/10 bg-[#111827] p-6"
+          >
+            <div className="flex items-center gap-2 text-sm font-bold text-[#F8FAFC]">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <h2 id="answered-questions-heading">
+                Answered Clarifications ({answeredQuestions.length})
+              </h2>
+            </div>
+            <div className="mt-4 space-y-3">
+              {answeredQuestions.map((q) => (
+                <div
+                  key={q.id}
+                  className="rounded-xl border border-white/[0.08] bg-[#0D1220] p-4"
+                >
+                  <p className="text-sm font-semibold text-[#F8FAFC]">{q.question}</p>
+                  {q.response && (
+                    <div className="mt-2.5 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3.5 py-2.5 text-sm text-[#E2E8F0]">
+                      {q.response.answerText}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Client-Employee Communication & Project Activity (Kept Separate) */}
+        <div className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7">
+            <ProjectCommunication
+              id="client-communication"
+              requestId={request.id}
+              perspective="client"
+              onUnreadChange={(count) => setUnreadMessages(count)}
+            />
           </div>
-          <p className="mt-2 rounded-xl bg-slate-50 border border-slate-200 p-4 text-sm text-slate-700 whitespace-pre-wrap">
-            {request.originalText}
-          </p>
+          <div className="lg:col-span-5">
+            <ActivityTimeline activities={request.activities ?? []} />
+          </div>
         </div>
       </div>
-
-      {/* Approved Final Brief */}
-      {request.approvedBrief && (
-        <section className="mt-6">
-          <BriefPrintable
-            title={request.title}
-            originalText={request.originalText}
-            brief={request.approvedBrief}
-          />
-        </section>
-      )}
-
-      {/* Pending Clarification Questions */}
-      {pendingQuestions.length > 0 && (
-        <section className="no-print mt-6 rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2 text-amber-800 font-bold">
-            <MessageSquare className="h-5 w-5" />
-            Pending Clarification Questions ({pendingQuestions.length})
-          </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Your project manager needs these details to finalize the brief without guessing.
-          </p>
-
-          <div className="mt-5 space-y-5">
-            {pendingQuestions.map((q) => (
-              <form
-                key={q.id}
-                onSubmit={(e) => handleAnswer(e, q.id)}
-                className="rounded-xl border border-amber-200 bg-amber-50/40 p-4"
-              >
-                <p className="text-sm font-semibold text-slate-900">{q.question}</p>
-                <textarea
-                  rows={3}
-                  required
-                  value={answers[q.id] || ''}
-                  onChange={(e) =>
-                    setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                  }
-                  placeholder="Type your answer clearly..."
-                  className="mt-2.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-200"
-                />
-                <div className="mt-3 flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={submittingId === q.id}
-                    className="rounded-lg bg-purple-600 px-4 py-1.5 text-sm font-semibold text-white hover:bg-purple-700 disabled:opacity-60 transition cursor-pointer"
-                  >
-                    {submittingId === q.id ? 'Submitting...' : 'Submit Answer'}
-                  </button>
-                </div>
-              </form>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Waiting message when no pending questions & not yet approved */}
-      {!request.approvedBrief &&
-        pendingQuestions.length === 0 &&
-        request.status !== 'ANALYSIS_FAILED' && (
-          <div className="no-print mt-6 flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm">
-            <Clock className="h-5 w-5 shrink-0 text-purple-600" />
-            <span>
-              Your project manager is reviewing the structured brief. You’ll see clarification
-              questions here if anything needs confirmation, or the finalized brief once approved.
-            </span>
-          </div>
-        )}
-
-      {/* Answered Questions History */}
-      {answeredQuestions.length > 0 && (
-        <section className="no-print mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            Answered Questions ({answeredQuestions.length})
-          </div>
-          <div className="mt-4 space-y-3">
-            {answeredQuestions.map((q) => (
-              <div
-                key={q.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-              >
-                <p className="text-sm font-semibold text-slate-900">{q.question}</p>
-                {q.response && (
-                  <p className="mt-2 text-sm text-slate-700 bg-white rounded-lg border border-slate-200 p-3">
-                    {q.response.answerText}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
     </Layout>
   );
 }

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { BriefStatus, ChangeSource, Prisma, QuestionStatus, RequestStatus, Role } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { buildProjectActivityTimeline } from '../lib/activityTimeline';
 import { computeCompletenessScore } from '../lib/completeness';
 import { reanalyzeWithAnswers } from '../llm/analyzer';
 import { LLMAnalysisError } from '../llm/provider';
@@ -71,6 +72,16 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
           },
         },
       },
+      _count: {
+        select: {
+          messages: {
+            where: {
+              isRead: false,
+              senderId: { not: req.user!.userId },
+            },
+          },
+        },
+      },
     },
   });
 
@@ -88,6 +99,7 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
         client: r.client,
+        unreadMessagesCount: r._count.messages,
         latestBrief: latestBrief
           ? {
               id: latestBrief.id,
@@ -135,6 +147,16 @@ export async function getAdminRequestById(req: Request, res: Response): Promise<
           },
         },
       },
+      _count: {
+        select: {
+          messages: {
+            where: {
+              isRead: false,
+              senderId: { not: req.user!.userId },
+            },
+          },
+        },
+      },
     },
   });
 
@@ -143,7 +165,17 @@ export async function getAdminRequestById(req: Request, res: Response): Promise<
     return;
   }
 
-  res.json({ request });
+  const activities = buildProjectActivityTimeline(request, {
+    includeInternalDetails: true,
+  });
+
+  res.json({
+    request: {
+      ...request,
+      unreadMessagesCount: request._count.messages,
+      activities,
+    },
+  });
 }
 
 export async function updateBriefContent(req: Request, res: Response): Promise<void> {

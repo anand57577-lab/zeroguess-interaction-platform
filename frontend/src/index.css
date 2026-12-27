@@ -1,5 +1,264 @@
 @import "tailwindcss";
 
+:root {
+  --zg-bg: #080B16;
+  --zg-sidebar: #0D1220;
+  --zg-card: #111827;
+  --zg-card-elevated: #161F33;
+  --zg-accent-primary: #8B5CF6;
+  --zg-accent-secondary: #22D3EE;
+  --zg-text-primary: #F8FAFC;
+  --zg-text-secondary: #94A3B8;
+  --zg-border-dark: rgba(148, 163, 184, 0.14);
+
+  --zg-editor-bg: #F4F6FA;
+  --zg-editor-surface: #FFFFFF;
+  --zg-editor-text: #1E293B;
+  --zg-border-light: #E2E8F0;
+}
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color-scheme: dark;
+    background-color: var(--zg-bg);
+    color: var(--zg-text-primary);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  /* Accessible focus ring across the entire app */
+  :focus-visible {
+    outline: 2px solid var(--zg-accent-secondary);
+    outline-offset: 2px;
+  }
+
+  /* Subtle dark scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.24);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.4);
+  }
+}
+
+/* Native <dialog> modal scroll-containment & entry transitions */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-height: calc(100dvh - 2rem);
+  max-width: calc(100dvw - 2rem);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgba(4, 7, 15, 0.76);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: zg-modal-in 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  dialog[open]::backdrop {
+    animation: zg-fade-in 180ms ease-out forwards;
+  }
+}
+
+/* Visually hidden utility (accessible skip links & screen reader labels) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Keyframes */
+@keyframes zg-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes zg-fade-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes zg-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes zg-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes zg-orb-breathe {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.06) rotate(180deg);
+    opacity: 1;
+  }
+}
+
+@keyframes zg-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+/* Utility classes that respect prefers-reduced-motion */
+.zg-page-enter {
+  opacity: 1;
+}
+
+.zg-card-enter {
+  opacity: 1;
+}
+
+.zg-toast-enter {
+  opacity: 1;
+}
+
+.zg-orb {
+  background: conic-gradient(from 120deg, #8B5CF6, #3B82F6, #22D3EE, #8B5CF6);
+}
+
+.zg-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+  background-size: 200% 100%;
+}
+
+.zg-skeleton-shimmer-light {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.05) 0%,
+    rgba(15, 23, 42, 0.1) 50%,
+    rgba(15, 23, 42, 0.05) 100%
+  );
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zg-page-enter {
+    animation: zg-fade-slide-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .zg-card-enter {
+    animation: zg-fade-slide-up 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .zg-toast-enter {
+    animation: zg-toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .zg-orb-animated {
+    animation: zg-orb-breathe 5s ease-in-out infinite;
+  }
+
+  .zg-skeleton-shimmer,
+  .zg-skeleton-shimmer-light {
+    animation: zg-shimmer 1.6s linear infinite;
+  }
+}
+
+/* Semantic <progress> spinner styling */
+progress.zg-spinner:indeterminate {
+  --size: 20px;
+  --thickness: 2.5px;
+  --spinner-color: #22D3EE;
+  --track-color: rgba(139, 92, 246, 0.25);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  background: conic-gradient(from 90deg, var(--spinner-color) 140deg, transparent 0) var(--track-color);
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - var(--thickness)), black calc(100% - var(--thickness)));
+  animation: zg-spin 0.9s linear infinite;
+}
+
+progress.zg-spinner:indeterminate::-webkit-progress-bar,
+progress.zg-spinner:indeterminate::-webkit-progress-value,
+progress.zg-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+@keyframes zg-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.zg-spinner:indeterminate {
+    animation-duration: 4s;
+  }
+}
+
+/* Subtle dot/grid background for workspace & landing */
+.zg-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Print Styles */
 @media print {
   @page {
     margin: 14mm;
@@ -9,8 +268,11 @@
     display: none !important;
   }
 
+  html,
   body {
     background: #ffffff !important;
+    color: #1E293B !important;
+    color-scheme: light !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

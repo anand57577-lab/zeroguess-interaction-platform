@@ -1,4 +1,5 @@
-import { Lock, Quote } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, Lock, Quote } from 'lucide-react';
 
 interface SourceQuoteViewerProps {
   originalText: string;
@@ -7,14 +8,16 @@ interface SourceQuoteViewerProps {
 }
 
 /**
- * Displays the immutable original client request side-by-side and highlights
- * the currently selected item's verbatim sourceQuote.
+ * Compact, accessible Source of Truth panel displaying the immutable client request
+ * and highlighting the currently selected requirement's verbatim source quote.
  */
 export function SourceQuoteViewer({
   originalText,
   activeQuote,
   activeTone,
 }: SourceQuoteViewerProps) {
+  const [expanded, setExpanded] = useState(false);
+
   let content: React.ReactNode = originalText;
   let foundInOriginal = false;
 
@@ -27,8 +30,8 @@ export function SourceQuoteViewer({
       const after = originalText.slice(idx + activeQuote.trim().length);
       const markClass =
         activeTone === 'confirmed'
-          ? 'bg-emerald-200 text-emerald-950 ring-2 ring-emerald-400'
-          : 'bg-amber-200 text-amber-950 ring-2 ring-amber-400';
+          ? 'bg-emerald-400/25 text-emerald-100 ring-1 ring-emerald-400/60'
+          : 'bg-amber-400/25 text-amber-100 ring-1 ring-amber-400/60';
 
       content = (
         <>
@@ -41,42 +44,77 @@ export function SourceQuoteViewer({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-20">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          <Lock className="h-3.5 w-3.5" />
-          Original Request (Immutable)
+    <section
+      aria-label="Original client request source of truth"
+      className="rounded-2xl border border-white/10 bg-[#111827] p-4 shadow-lg"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
+            <Lock className="h-3.5 w-3.5 text-[#22D3EE]" />
+            <span>Original Client Request (Source of Truth)</span>
+          </div>
+          {activeQuote && (
+            <span
+              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                foundInOriginal
+                  ? 'bg-[#22D3EE]/10 text-[#67E8F9] border-[#22D3EE]/30'
+                  : 'bg-white/[0.06] text-[#CBD5E1] border-white/10'
+              }`}
+            >
+              {foundInOriginal ? 'Highlighted in original text' : 'From client response'}
+            </span>
+          )}
         </div>
-        {activeQuote && (
-          <span
-            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-              foundInOriginal
-                ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                : 'bg-slate-100 text-slate-600 border border-slate-200'
-            }`}
-          >
-            {foundInOriginal ? 'Matched in original' : 'From client answer'}
-          </span>
-        )}
+
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0D1220] px-2.5 py-1 text-[11px] font-medium text-[#CBD5E1] hover:border-white/20 hover:text-[#F8FAFC] transition cursor-pointer"
+        >
+          {expanded ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5" />
+              Compact
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5" />
+              Expand
+            </>
+          )}
+        </button>
       </div>
 
-      <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">
-        {content}
-      </p>
-
-      {activeQuote ? (
-        <div className="mt-3 flex items-start gap-2 rounded-lg bg-purple-50/70 border border-purple-100 p-3 text-xs text-purple-900">
-          <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-purple-600" />
-          <div>
-            <span className="font-semibold">Selected source quote:</span> “{activeQuote}”
-          </div>
+      <div className="mt-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <div
+          className={`lg:col-span-8 rounded-xl border border-white/[0.08] bg-[#0D1220] px-4 py-3 text-sm leading-relaxed text-[#E2E8F0] whitespace-pre-wrap overflow-y-auto ${
+            expanded ? 'max-h-72' : 'max-h-28'
+          }`}
+        >
+          {content}
         </div>
-      ) : (
-        <p className="mt-3 text-xs text-slate-500">
-          Click any <strong>Confirmed</strong> or <strong>Unclear</strong> card to highlight its
-          exact source quote here.
-        </p>
-      )}
-    </div>
+
+        <div className="lg:col-span-4 flex items-center rounded-xl border border-white/[0.08] bg-[#0D1220] px-3.5 py-3 text-xs">
+          {activeQuote ? (
+            <div className="flex items-start gap-2 text-[#E2E8F0] min-w-0">
+              <Quote className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#C4B5FD]" />
+              <div className="min-w-0">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#C4B5FD]">
+                  Selected Source Quotation
+                </span>
+                <p className="mt-1 italic text-[#CBD5E1] line-clamp-3">“{activeQuote}”</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-[#64748B] leading-relaxed">
+              Click any <strong className="text-emerald-400">Confirmed</strong> or{' '}
+              <strong className="text-amber-300">Unclear</strong> card below to highlight its
+              verbatim quotation here.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

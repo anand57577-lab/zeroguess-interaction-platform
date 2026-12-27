@@ -77,6 +77,12 @@ export interface User {
   createdAt: string;
 }
 
+export interface LatestEmployeeUpdate {
+  content: string;
+  senderName: string;
+  createdAt: string;
+}
+
 export interface ClientRequestSummary {
   id: string;
   title: string;
@@ -87,6 +93,9 @@ export interface ClientRequestSummary {
   pendingQuestionsCount: number;
   hasApprovedBrief: boolean;
   latestBriefVersion: number | null;
+  unreadMessagesCount?: number;
+  nextStep?: string;
+  latestEmployeeUpdate?: LatestEmployeeUpdate | null;
 }
 
 export interface ClarificationResponseData {
@@ -211,6 +220,42 @@ export interface BriefData {
   questions?: QuestionData[];
 }
 
+export type ActivityEventType =
+  | 'REQUEST_SUBMITTED'
+  | 'ANALYSIS_COMPLETED'
+  | 'QUESTIONS_SENT'
+  | 'CLIENT_RESPONDED'
+  | 'REANALYSIS_COMPLETED'
+  | 'VERSION_CREATED'
+  | 'STRUCTURED_BRIEF_GENERATED'
+  | 'RISK_ANALYSIS_COMPLETED'
+  | 'BRIEF_APPROVED';
+
+export interface ActivityEvent {
+  id: string;
+  type: ActivityEventType;
+  title: string;
+  description: string | null;
+  timestamp: string;
+  actorName?: string | null;
+}
+
+export interface ProjectMessage {
+  id: string;
+  requestId: string;
+  senderId: string;
+  content: string;
+  isRead: boolean;
+  readAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sender: {
+    id: string;
+    name: string;
+    role: Role;
+  };
+}
+
 export interface ClientRequestDetailData {
   id: string;
   title: string;
@@ -220,6 +265,10 @@ export interface ClientRequestDetailData {
   updatedAt: string;
   approvedBrief: BriefData | null;
   questions: QuestionData[];
+  activities?: ActivityEvent[];
+  unreadMessagesCount?: number;
+  nextStep?: string;
+  latestEmployeeUpdate?: LatestEmployeeUpdate | null;
 }
 
 export interface PendingQuestionSummary {
@@ -246,6 +295,7 @@ export interface AdminRequestSummary {
   createdAt: string;
   updatedAt: string;
   client: { id: string; name: string; email: string };
+  unreadMessagesCount?: number;
   latestBrief: {
     id: string;
     version: number;
@@ -265,4 +315,6 @@ export interface AdminRequestDetailData {
   updatedAt: string;
   client: { id: string; name: string; email: string };
   briefs: BriefData[];
+  unreadMessagesCount?: number;
+  activities?: ActivityEvent[];
 }

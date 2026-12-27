@@ -2,6 +2,7 @@ import { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Role } from '../types';
+import { AiOrb } from './ui/AiOrb';
 
 export function ProtectedRoute({
   children,
@@ -14,8 +15,11 @@ export function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-purple-200 border-t-purple-600" />
+      <div className="min-h-screen bg-[#080B16] flex flex-col items-center justify-center gap-4 text-[#F8FAFC]">
+        <AiOrb size="lg" />
+        <p className="text-xs font-medium tracking-wide text-[#94A3B8]">
+          Loading workspace...
+        </p>
       </div>
     );
   }

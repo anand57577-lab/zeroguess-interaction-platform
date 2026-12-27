@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { BriefStatus, Prisma, QuestionStatus, RequestStatus, Role } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { buildProjectActivityTimeline, getClientNextStep } from '../lib/activityTimeline';
 import { analyzeRequest } from '../llm/analyzer';
 import { LLMAnalysisError } from '../llm/provider';
 import { BriefContent } from '../llm/schemas';
@@ -163,11 +164,33 @@ export async function listOwnRequests(req: Request, res: Response): Promise<void
           },
         },
       },
+      messages: {
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          senderId: true,
+          content: true,
+          isRead: true,
+          createdAt: true,
+          sender: {
+            select: { id: true, name: true, role: true },
+          },
+        },
+      },
     },
   });
 
   const shaped = requests.map((r) => {
     const latestBrief = r.briefs[0] ?? null;
+    const pendingQuestionsCount = latestBrief?._count.questions ?? 0;
+    const unreadMessagesCount = r.messages.filter(
+      (m) => m.senderId !== clientId && !m.isRead
+    ).length;
+    const latestEmployeeMsg =
+      r.messages.find(
+        (m) => m.sender.role === Role.EMPLOYEE || m.sender.role === Role.DEMO_EMPLOYEE
+      ) ?? null;
+
     return {
       id: r.id,
       title: r.title,
@@ -175,9 +198,18 @@ export async function listOwnRequests(req: Request, res: Response): Promise<void
       status: r.status,
       createdAt: r.createdAt,
       updatedAt: r.updatedAt,
-      pendingQuestionsCount: latestBrief?._count.questions ?? 0,
+      pendingQuestionsCount,
       hasApprovedBrief: r.status === RequestStatus.APPROVED,
       latestBriefVersion: latestBrief?.version ?? null,
+      unreadMessagesCount,
+      nextStep: getClientNextStep(r.status, pendingQuestionsCount),
+      latestEmployeeUpdate: latestEmployeeMsg
+        ? {
+            content: latestEmployeeMsg.content,
+            senderName: latestEmployeeMsg.sender.name,
+            createdAt: latestEmployeeMsg.createdAt,
+          }
+        : null,
     };
   });
 
@@ -208,20 +240,26 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
           version: true,
           content: true,
           structuredBrief: true,
+          changeSource: true,
+          changeSummary: true,
           status: true,
+          createdAt: true,
           approvedAt: true,
           approvedBy: {
             select: { id: true, name: true },
           },
           questions: {
-            where: { askedById: { not: null } }, // Clients only see questions sent by an employee
             orderBy: { createdAt: 'asc' },
             select: {
               id: true,
               question: true,
               relatedItemId: true,
               status: true,
+              askedById: true,
               createdAt: true,
+              askedBy: {
+                select: { id: true, name: true },
+              },
               response: {
                 select: {
                   id: true,
@@ -230,6 +268,23 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
                 },
               },
             },
+          },
+        },
+      },
+      messages: {
+        where: {
+          sender: {
+            role: { in: [Role.EMPLOYEE, Role.DEMO_EMPLOYEE] },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          content: true,
+          isRead: true,
+          createdAt: true,
+          sender: {
+            select: { id: true, name: true, role: true },
           },
         },
       },
@@ -244,12 +299,46 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
   // Only expose brief content to clients once APPROVED
   const approvedBrief = request.briefs.find((b) => b.status === BriefStatus.APPROVED) ?? null;
 
-  // Flatten all questions sent by employees across brief versions
+  // Flatten all questions sent by employees across brief versions (never expose unsent AI drafts)
   const questions = request.briefs.flatMap((b) =>
-    b.questions.map((q) => ({
-      ...q,
-      briefVersion: b.version,
-    }))
+    b.questions
+      .filter((q) => q.askedById !== null)
+      .map((q) => ({
+        id: q.id,
+        question: q.question,
+        relatedItemId: q.relatedItemId,
+        status: q.status,
+        createdAt: q.createdAt,
+        response: q.response,
+        briefVersion: b.version,
+      }))
+  );
+
+  const pendingQuestionsCount = questions.filter((q) => q.status === QuestionStatus.PENDING).length;
+  const unreadMessagesCount = request.messages.filter((m) => !m.isRead).length;
+  const latestEmployeeMsg = request.messages[0] ?? null;
+
+  const activities = buildProjectActivityTimeline(
+    {
+      id: request.id,
+      status: request.status,
+      createdAt: request.createdAt,
+      updatedAt: request.updatedAt,
+      briefs: request.briefs.map((b) => ({
+        id: b.id,
+        version: b.version,
+        status: b.status,
+        changeSource: b.changeSource,
+        changeSummary: b.changeSummary,
+        structuredBrief: b.structuredBrief,
+        riskAnalysis: null,
+        createdAt: b.createdAt,
+        approvedAt: b.approvedAt,
+        approvedBy: b.approvedBy,
+        questions: b.questions,
+      })),
+    },
+    { includeInternalDetails: false }
   );
 
   res.json({
@@ -273,6 +362,16 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
             }
           : null,
       questions,
+      activities,
+      unreadMessagesCount,
+      nextStep: getClientNextStep(request.status, pendingQuestionsCount),
+      latestEmployeeUpdate: latestEmployeeMsg
+        ? {
+            content: latestEmployeeMsg.content,
+            senderName: latestEmployeeMsg.sender.name,
+            createdAt: latestEmployeeMsg.createdAt,
+          }
+        : null,
     },
   });
 }

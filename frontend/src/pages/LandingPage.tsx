@@ -1,14 +1,16 @@
 import { Link } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  AlertTriangle,
-  HelpCircle,
-  ShieldCheck,
-  Sparkles,
   FileCheck2,
+  HelpCircle,
+  Lock,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { Logo } from '../components/ui/Logo';
+import { AiOrb } from '../components/ui/AiOrb';
 
 export function LandingPage() {
   const { user } = useAuth();
@@ -19,138 +21,203 @@ export function LandingPage() {
     : '/register';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+    <div className="min-h-screen bg-[#080B16] text-[#F8FAFC] flex flex-col">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#080B16]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5 font-bold tracking-tight">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-600 text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
-            </span>
-            <span className="text-lg">
-              Zero<span className="text-purple-600">Guess</span>
-            </span>
+          <Link to="/" className="focus-visible:rounded-lg">
+            <Logo />
           </Link>
-          <div className="flex items-center gap-3">
+
+          <nav aria-label="Primary" className="flex items-center gap-3">
             {user ? (
               <Link
                 to={dashboardPath}
-                className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition"
+                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-110 transition"
               >
-                Go to Dashboard
+                Open Workspace
+                <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
               <>
                 <Link
                   to="/login"
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:text-purple-700 transition"
+                  className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-white/[0.05] transition"
                 >
-                  Log in
+                  Sign in
                 </Link>
                 <Link
                   to="/register"
-                  className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-purple-700 transition"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#8B5CF6] to-[#3B82F6] px-4 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-110 transition"
                 >
                   Get Started
                 </Link>
               </>
             )}
-          </div>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        {/* Hero */}
-        <section className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Evidence-backed requirement analysis
-          </span>
-          <h1 className="mt-6 text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900">
-            Turn vague client requests into{' '}
-            <span className="text-purple-600">zero-guesswork</span> project briefs
-          </h1>
-          <p className="mt-5 text-lg text-slate-600 leading-relaxed">
-            Clients say <em>“build me a modern website quickly.”</em> Developers need clear pages,
-            payments, design, and deadlines. ZeroGuess separates facts, ambiguities, and missing
-            decisions <strong>before</strong> a single line of code is written.
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to={dashboardPath}
-              className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-purple-700 transition"
-            >
-              {user ? 'Open Dashboard' : 'Start Free Demo'}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            {!user && (
+      <main className="flex-1 zg-grid-bg">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:py-24 sm:px-6 lg:px-8 space-y-20">
+          {/* Hero */}
+          <section className="mx-auto max-w-3xl text-center zg-page-enter">
+            <div className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-[#111827] px-3.5 py-1.5 text-xs font-medium text-[#CBD5E1]">
+              <AiOrb size="sm" />
+              <span>Evidence-backed scope &amp; requirement workspace</span>
+            </div>
+
+            <h1 className="mt-7 font-display text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-[#F8FAFC] leading-[1.1]">
+              Turn ambiguous requests into{' '}
+              <span className="bg-gradient-to-r from-[#8B5CF6] via-[#60A5FA] to-[#22D3EE] bg-clip-text text-transparent">
+                verified project briefs
+              </span>
+            </h1>
+
+            <p className="mt-6 text-base sm:text-lg text-[#94A3B8] leading-relaxed max-w-2xl mx-auto">
+              Clients describe goals in everyday language. Delivery teams need exact scope,
+              timelines, and acceptance criteria. ZeroGuess separates confirmed facts from
+              assumptions before engineering begins.
+            </p>
+
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
               <Link
-                to="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                to={dashboardPath}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#3B82F6] px-6 py-3 text-sm font-semibold text-white shadow-lg hover:brightness-110 active:scale-[0.98] transition"
               >
-                Sign in with Demo Account
+                {user ? 'Go to Workspace' : 'Start Free Demo'}
+                <ArrowRight className="h-4 w-4" />
               </Link>
-            )}
-          </div>
-        </section>
-
-        {/* Three Buckets Differentiator */}
-        <section className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5" />
+              {!user && (
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#111827] px-6 py-3 text-sm font-semibold text-[#F8FAFC] hover:bg-[#161F33] hover:border-white/25 transition"
+                >
+                  Sign in with Demo Account
+                </Link>
+              )}
             </div>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">Confirmed Facts</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Only requirements explicitly stated by the client — every item is backed by a verbatim
-              quote from the immutable original request.
-            </p>
-          </div>
+          </section>
 
-          <div className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">Unclear Expectations</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Subjective words like <em>“modern”</em> or <em>“quickly”</em> are highlighted with
-              their exact quote and why they create risk.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-red-700">
-              <HelpCircle className="h-5 w-5" />
-            </div>
-            <h2 className="mt-4 text-lg font-bold text-slate-900">Missing Decisions</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Unmentioned pages, payments, budget, tech stack, and hosting are surfaced automatically
-              with targeted clarification questions.
-            </p>
-          </div>
-        </section>
-
-        {/* Workflow */}
-        <section className="mt-16 rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-semibold text-purple-700">
-            <FileCheck2 className="h-4 w-4" />
-            How the collaboration loop works
-          </div>
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              { step: '01', title: 'Client submits', desc: 'Natural-language request stored immutably.' },
-              { step: '02', title: 'AI structures', desc: 'Gemini extracts facts, gaps & questions.' },
-              { step: '03', title: 'Team clarifies', desc: 'Employee edits brief & sends selected questions.' },
-              { step: '04', title: 'Approve & ship', desc: 'Answers bump the brief version until approved.' },
-            ].map((s) => (
-              <div key={s.step}>
-                <span className="text-xs font-bold text-purple-600">STEP {s.step}</span>
-                <h3 className="mt-1 font-bold text-slate-900">{s.title}</h3>
-                <p className="mt-1 text-sm text-slate-600">{s.desc}</p>
+          {/* 3-Bucket Architecture */}
+          <section aria-labelledby="pillars-heading">
+            <div className="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#22D3EE]">
+                  Requirement Classification
+                </p>
+                <h2
+                  id="pillars-heading"
+                  className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-[#F8FAFC]"
+                >
+                  Every statement grounded in source evidence
+                </h2>
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8]">
+                <Lock className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                <span>Original client text remains immutable</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <article className="rounded-2xl border border-emerald-500/20 bg-[#111827] p-6 transition hover:border-emerald-500/35">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-display text-lg font-bold text-[#F8FAFC]">
+                  Confirmed Requirements
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
+                  Only explicitly stated deliverables and constraints — each item is linked back to
+                  its verbatim quotation from the client’s original submission.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-amber-500/20 bg-[#111827] p-6 transition hover:border-amber-500/35">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-400">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-display text-lg font-bold text-[#F8FAFC]">
+                  Unclear Expectations
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
+                  Subjective phrases such as “modern” or “quickly” are isolated with the exact
+                  quote and an explanation of why the wording introduces delivery risk.
+                </p>
+              </article>
+
+              <article className="rounded-2xl border border-orange-500/20 bg-[#111827] p-6 transition hover:border-orange-500/35">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/25 bg-orange-500/10 text-orange-400">
+                  <HelpCircle className="h-5 w-5" />
+                </div>
+                <h3 className="mt-4 font-display text-lg font-bold text-[#F8FAFC]">
+                  Missing Decisions
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
+                  Unmentioned scope areas — payments, hosting, integrations, and budgets — are
+                  flagged alongside targeted clarification questions for the client.
+                </p>
+              </article>
+            </div>
+          </section>
+
+          {/* Workflow Loop */}
+          <section className="rounded-2xl border border-white/10 bg-[#111827] p-7 sm:p-9">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#22D3EE]">
+              <FileCheck2 className="h-4 w-4" />
+              <span>Structured Collaboration Workflow</span>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {[
+                {
+                  step: '01',
+                  title: 'Client submits request',
+                  desc: 'Natural-language project goals are captured and stored as an immutable source record.',
+                },
+                {
+                  step: '02',
+                  title: 'Requirement extraction',
+                  desc: 'Confirmed facts, ambiguities, and missing decisions are structured with source citations.',
+                },
+                {
+                  step: '03',
+                  title: 'Clarification & review',
+                  desc: 'Project managers refine requirements, send selected questions, and re-analyze answers.',
+                },
+                {
+                  step: '04',
+                  title: 'Approval & brief export',
+                  desc: 'Finalized specifications, risk checks, and version history are approved for delivery.',
+                },
+              ].map((item) => (
+                <div
+                  key={item.step}
+                  className="rounded-xl border border-white/[0.06] bg-[#0D1220] p-5"
+                >
+                  <span className="inline-flex items-center rounded-md bg-[#8B5CF6]/15 border border-[#8B5CF6]/25 px-2 py-0.5 text-[11px] font-bold text-[#C4B5FD] tabular-nums">
+                    STEP {item.step}
+                  </span>
+                  <h3 className="mt-3 font-display text-base font-bold text-[#F8FAFC]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#94A3B8]">{item.desc}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
       </main>
+
+      <footer className="border-t border-white/[0.06] bg-[#080B16] py-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 text-xs text-[#64748B]">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#22D3EE]" />
+            <span>ZeroGuess Requirement &amp; Scope Intelligence Platform</span>
+          </div>
+          <span>Client &amp; Delivery Team Workspace</span>
+        </div>
+      </footer>
     </div>
   );
 }

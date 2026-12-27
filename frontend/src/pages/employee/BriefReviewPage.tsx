@@ -1,33 +1,47 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  Save,
-  Sparkles,
-  CheckCircle2,
   AlertTriangle,
-  RefreshCw,
-  ClipboardCheck,
-  GitCompare,
+  ArrowLeft,
+  CheckCircle2,
+  FileText,
   GitBranchPlus,
+  GitCompare,
+  Layers,
+  MessageSquare,
+  Printer,
+  RefreshCw,
+  Save,
+  ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { apiFetch } from '../../api/client';
 import { Layout } from '../../components/Layout';
 import { StatusBadge } from '../../components/StatusBadge';
-import { AnalysisSkeleton } from '../../components/Skeletons';
+import { AnalysisSkeleton, DetailPageSkeleton } from '../../components/Skeletons';
 import { BriefPrintable } from '../../components/BriefPrintable';
+import { ProjectCommunication } from '../../components/ProjectCommunication';
+import { ActivityTimeline } from '../../components/ActivityTimeline';
 import { SourceQuoteViewer } from '../../components/employee/SourceQuoteViewer';
 import { BucketColumns } from '../../components/employee/BucketColumns';
 import { QuestionSelector } from '../../components/employee/QuestionSelector';
 import { StructuredBriefPanel } from '../../components/employee/StructuredBriefPanel';
 import { RiskAnalysisPanel } from '../../components/employee/RiskAnalysisPanel';
 import { VersionDiffModal } from '../../components/employee/VersionDiffModal';
+import { AiOrb } from '../../components/ui/AiOrb';
+import { Button } from '../../components/ui/Button';
+import { Modal } from '../../components/ui/Modal';
+import { ErrorState } from '../../components/ui/States';
 import { computeCompletenessScore } from '../../lib/completeness';
+import { getFriendlyErrorMessage } from '../../lib/errors';
 import { useToast } from '../../context/ToastContext';
 import { AdminRequestDetailData, BriefContent, BriefData } from '../../types';
 
+type WorkspaceTab = 'analysis' | 'brief' | 'risks' | 'preview';
+
 export function BriefReviewPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const { showToast } = useToast();
 
   const [request, setRequest] = useState<AdminRequestDetailData | null>(null);
@@ -35,10 +49,13 @@ export function BriefReviewPage() {
   const [draftContent, setDraftContent] = useState<BriefContent | null>(null);
   const [dirty, setDirty] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>('analysis');
   const [activeQuote, setActiveQuote] = useState<string | null>(null);
   const [activeTone, setActiveTone] = useState<'confirmed' | 'unclear' | null>(null);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [sendingQuestions, setSendingQuestions] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
@@ -73,7 +90,7 @@ export function BriefReviewPage() {
       setChangeSummary('');
       await loadDetail(res.brief.id);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to create version', 'error');
+      showToast(getFriendlyErrorMessage(err, 'save'), 'error');
     } finally {
       setCreatingVersion(false);
     }
@@ -81,9 +98,11 @@ export function BriefReviewPage() {
 
   async function loadDetail(focusBriefId?: string) {
     if (!id) return;
+    setLoadError(null);
     try {
       const res = await apiFetch<{ request: AdminRequestDetailData }>(`/api/admin/requests/${id}`);
       setRequest(res.request);
+      setUnreadMessages(res.request.unreadMessagesCount ?? 0);
       const targetBrief =
         (focusBriefId && res.request.briefs.find((b) => b.id === focusBriefId)) ||
         res.request.briefs[0] ||
@@ -92,9 +111,14 @@ export function BriefReviewPage() {
         setSelectedBriefId(targetBrief.id);
         setDraftContent(targetBrief.content);
         setDirty(false);
+        if (targetBrief.status === 'APPROVED') {
+          setActiveTab('preview');
+        }
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to load request', 'error');
+      const msg = getFriendlyErrorMessage(err, 'load');
+      setLoadError(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -104,6 +128,13 @@ export function BriefReviewPage() {
     loadDetail();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    if (!loading && location.hash === '#employee-communication') {
+      const el = document.getElementById('employee-communication');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loading, location.hash]);
 
   const activeBrief: BriefData | null =
     request?.briefs.find((b) => b.id === selectedBriefId) ?? request?.briefs[0] ?? null;
@@ -124,6 +155,11 @@ export function BriefReviewPage() {
     setDirty(false);
     setActiveQuote(null);
     setActiveTone(null);
+    if (brief.status === 'APPROVED') {
+      setActiveTab('preview');
+    } else if (activeTab === 'preview') {
+      setActiveTab('analysis');
+    }
   }
 
   async function handleSave() {
@@ -138,7 +174,7 @@ export function BriefReviewPage() {
       setDirty(false);
       await loadDetail(activeBrief.id);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save changes', 'error');
+      showToast(getFriendlyErrorMessage(err, 'save'), 'error');
     } finally {
       setSaving(false);
     }
@@ -161,7 +197,7 @@ export function BriefReviewPage() {
       showToast(res.message, 'success');
       await loadDetail(activeBrief.id);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to send questions', 'error');
+      showToast(getFriendlyErrorMessage(err, 'save'), 'error');
     } finally {
       setSendingQuestions(false);
     }
@@ -178,7 +214,7 @@ export function BriefReviewPage() {
       showToast(res.message, 'success');
       await loadDetail(res.brief.id);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Re-analysis failed', 'error');
+      showToast(getFriendlyErrorMessage(err, 'analysis'), 'error');
     } finally {
       setReanalyzing(false);
     }
@@ -189,10 +225,10 @@ export function BriefReviewPage() {
     setRetrying(true);
     try {
       await apiFetch(`/api/admin/requests/${request.id}/retry-analysis`, { method: 'POST' });
-      showToast('Analysis completed successfully!', 'success');
+      showToast('Analysis completed successfully.', 'success');
       await loadDetail();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Retry failed', 'error');
+      showToast(getFriendlyErrorMessage(err, 'analysis'), 'error');
     } finally {
       setRetrying(false);
     }
@@ -203,11 +239,11 @@ export function BriefReviewPage() {
     setApproving(true);
     try {
       await apiFetch(`/api/briefs/${activeBrief.id}/approve`, { method: 'POST' });
-      showToast('Brief approved and published to client!', 'success');
+      showToast('Brief approved and published to client.', 'success');
       setShowApproveModal(false);
       await loadDetail(activeBrief.id);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+      showToast(getFriendlyErrorMessage(err, 'save'), 'error');
     } finally {
       setApproving(false);
     }
@@ -215,300 +251,478 @@ export function BriefReviewPage() {
 
   if (loading) {
     return (
-      <Layout>
-        <div className="animate-pulse space-y-4">
-          <div className="h-6 w-40 rounded bg-slate-200" />
-          <div className="h-40 rounded-2xl bg-white border border-slate-200" />
-        </div>
+      <Layout
+        breadcrumbs={[
+          { label: 'Operations', to: '/employee' },
+          { label: 'Loading Workspace...' },
+        ]}
+      >
+        <DetailPageSkeleton />
       </Layout>
     );
   }
 
   if (!request) {
     return (
-      <Layout>
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
-          <h1 className="text-lg font-bold text-slate-900">Request not found</h1>
-          <Link to="/employee" className="mt-4 inline-block text-sm font-semibold text-purple-600">
-            ← Back to Employee Dashboard
-          </Link>
+      <Layout
+        breadcrumbs={[
+          { label: 'Operations', to: '/employee' },
+          { label: 'Unavailable' },
+        ]}
+      >
+        <div className="space-y-4">
+          {loadError ? (
+            <ErrorState message={loadError} onRetry={() => loadDetail()} />
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-[#111827] p-10 text-center">
+              <h1 className="font-display text-lg font-bold text-[#F8FAFC]">
+                Project request not found
+              </h1>
+              <Link
+                to="/employee"
+                className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#22D3EE] hover:underline"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to Operations Queue
+              </Link>
+            </div>
+          )}
         </div>
       </Layout>
     );
   }
 
-  return (
-    <Layout>
-      <Link
-        to="/employee"
-        className="no-print inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-purple-700 transition"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to All Requests
-      </Link>
+  const completeness = draftContent ? computeCompletenessScore(draftContent) : null;
 
-      {/* Top Header & Actions */}
-      <div className="no-print mt-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-slate-900">{request.title}</h1>
-              <StatusBadge status={request.status} />
-              {draftContent && (
-                <span className="inline-flex items-center rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-bold text-purple-700">
-                  {computeCompletenessScore(draftContent).score}% Complete
-                </span>
-              )}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Client: <span className="font-medium text-slate-700">{request.client.name}</span> (
-              {request.client.email}) · Submitted {new Date(request.createdAt).toLocaleString()}
-            </p>
-            {request.briefs.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-semibold text-slate-500 mr-1">Versions:</span>
-                {request.briefs.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => handleSelectBrief(b)}
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold border cursor-pointer transition ${
-                      b.id === activeBrief?.id
-                        ? 'border-purple-600 bg-purple-600 text-white'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-purple-300'
-                    }`}
-                  >
-                    v{b.version}
-                    {b.status === 'APPROVED' ? ' (Approved)' : ''}
-                  </button>
-                ))}
-                {request.briefs.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowDiffModal(true)}
-                    className="ml-2 inline-flex items-center gap-1 rounded-full border border-purple-300 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 hover:bg-purple-100 cursor-pointer"
-                  >
-                    <GitCompare className="h-3 w-3" />
-                    Compare Versions
-                  </button>
+  return (
+    <Layout
+      breadcrumbs={[
+        { label: 'Operations', to: '/employee' },
+        { label: request.title },
+      ]}
+    >
+      <div className="space-y-6">
+        <Link
+          to="/employee"
+          className="no-print inline-flex items-center gap-1.5 text-xs font-semibold text-[#94A3B8] hover:text-[#F8FAFC] transition"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Operations Queue
+        </Link>
+
+        {/* Workspace Header Card */}
+        <section className="no-print rounded-2xl border border-white/10 bg-[#111827] p-6 shadow-lg">
+          <div className="flex flex-wrap items-start justify-between gap-5">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <AiOrb size="sm" />
+                <h1 className="font-display text-2xl font-bold tracking-tight text-[#F8FAFC]">
+                  {request.title}
+                </h1>
+                <StatusBadge status={request.status} />
+                {completeness && (
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-3 py-0.5 text-xs font-bold text-[#67E8F9] tabular-nums">
+                    {completeness.score}% Complete
+                  </span>
                 )}
               </div>
-            )}
-          </div>
 
-          {activeBrief && (
-            <div className="flex flex-wrap items-center gap-2">
-              {!readOnly && (
-                <button
-                  type="button"
-                  disabled={!dirty || saving}
-                  onClick={handleSave}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50 transition cursor-pointer"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {saving ? 'Saving...' : dirty ? 'Save Changes' : 'Saved'}
-                </button>
+              <p className="mt-2 text-xs text-[#94A3B8]">
+                Client:{' '}
+                <span className="font-semibold text-[#E2E8F0]">{request.client.name}</span> (
+                {request.client.email}) · Submitted{' '}
+                {new Date(request.createdAt).toLocaleString()}
+              </p>
+
+              {/* Version History Strip */}
+              {request.briefs.length > 0 && (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
+                    Version History:
+                  </span>
+                  {request.briefs.map((b, idx) => {
+                    const selected = b.id === activeBrief?.id;
+                    const isCurrentLatest = idx === 0;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => handleSelectBrief(b)}
+                        title={
+                          b.changeSummary ||
+                          (b.createdAt
+                            ? `Created ${new Date(b.createdAt).toLocaleString()}`
+                            : undefined)
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold border cursor-pointer transition tabular-nums ${
+                          selected
+                            ? 'border-[#8B5CF6] bg-[#8B5CF6]/20 text-[#F8FAFC]'
+                            : 'border-white/10 bg-[#0D1220] text-[#94A3B8] hover:border-white/25 hover:text-[#F8FAFC]'
+                        }`}
+                      >
+                        <span>v{b.version}</span>
+                        {isCurrentLatest && (
+                          <span className="rounded bg-white/10 px-1 py-0.2 text-[9px] uppercase text-[#22D3EE]">
+                            Latest
+                          </span>
+                        )}
+                        {b.status === 'APPROVED' && (
+                          <span className="rounded bg-emerald-500/20 px-1 py-0.2 text-[9px] uppercase text-emerald-300">
+                            Approved
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {request.briefs.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDiffModal(true)}
+                      className="ml-1 inline-flex items-center gap-1.5 rounded-lg border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-2.5 py-1 text-xs font-semibold text-[#67E8F9] hover:bg-[#22D3EE]/20 transition cursor-pointer"
+                    >
+                      <GitCompare className="h-3.5 w-3.5" />
+                      Compare Versions
+                    </button>
+                  )}
+                </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setShowNewVersionModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition cursor-pointer"
+              {activeBrief?.changeSummary && (
+                <p className="mt-2.5 text-xs text-[#94A3B8]">
+                  <span className="font-semibold text-[#CBD5E1]">
+                    v{activeBrief.version} note:
+                  </span>{' '}
+                  {activeBrief.changeSummary}
+                  {activeBrief.createdAt
+                    ? ` (${new Date(activeBrief.createdAt).toLocaleDateString()})`
+                    : ''}
+                </p>
+              )}
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  document
+                    .getElementById('employee-communication')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
               >
-                <GitBranchPlus className="h-3.5 w-3.5 text-purple-600" />
-                Save as New Version
-              </button>
+                <MessageSquare className="h-3.5 w-3.5 text-[#22D3EE]" />
+                <span>Client Chat</span>
+                {unreadMessages > 0 && (
+                  <span className="rounded-full bg-[#8B5CF6] px-1.5 py-0.2 text-[10px] font-bold text-white tabular-nums">
+                    {unreadMessages}
+                  </span>
+                )}
+              </Button>
 
-              {!readOnly && (
+              {activeBrief && (
                 <>
-                  <button
-                    type="button"
-                    disabled={reanalyzing || totalAnsweredCount === 0}
-                    title={
-                      totalAnsweredCount === 0
-                        ? 'Wait for the client to answer clarification questions before re-analyzing'
-                        : 'Re-analyze request with client answers to create a new version'
-                    }
-                    onClick={handleReanalyze}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-purple-300 bg-purple-50 px-3.5 py-2 text-xs font-semibold text-purple-800 hover:bg-purple-100 disabled:opacity-50 transition cursor-pointer"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {reanalyzing ? 'Re-analyzing...' : 'Re-analyze w/ Answers'}
-                  </button>
+                  {!readOnly && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!dirty}
+                      loading={saving}
+                      onClick={handleSave}
+                    >
+                      {!saving && <Save className="h-3.5 w-3.5" />}
+                      {saving ? 'Saving...' : dirty ? 'Save Changes' : 'Saved'}
+                    </Button>
+                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setShowApproveModal(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition cursor-pointer"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setShowNewVersionModal(true)}
                   >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Approve Brief
-                  </button>
+                    <GitBranchPlus className="h-3.5 w-3.5 text-[#22D3EE]" />
+                    Save as New Version
+                  </Button>
+
+                  {!readOnly && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={totalAnsweredCount === 0}
+                        loading={reanalyzing}
+                        title={
+                          totalAnsweredCount === 0
+                            ? 'Wait for the client to answer clarification questions before re-analyzing'
+                            : 'Re-analyze request with client answers to create a new version'
+                        }
+                        onClick={handleReanalyze}
+                      >
+                        {!reanalyzing && <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />}
+                        {reanalyzing ? 'Re-analyzing...' : 'Re-analyze w/ Answers'}
+                      </Button>
+
+                      <Button
+                        variant="success"
+                        size="sm"
+                        onClick={() => setShowApproveModal(true)}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Approve Brief
+                      </Button>
+                    </>
+                  )}
                 </>
               )}
             </div>
-          )}
-        </div>
-
-        {draftContent && !isApproved && (
-          <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-              <span>{draftContent.projectType}</span>
-              <span>·</span>
-              <span>Brief v{activeBrief?.version}</span>
-            </div>
-            <p className="mt-1 text-sm text-slate-800">{draftContent.projectSummary}</p>
           </div>
-        )}
-      </div>
 
-      {/* Analysis Failed state */}
-      {request.status === 'ANALYSIS_FAILED' && (
-        <div className="mt-6">
-          {retrying ? (
-            <AnalysisSkeleton message="Retrying initial AI analysis..." />
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-5">
-              <div className="flex items-start gap-2.5 text-sm text-red-900">
-                <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 mt-0.5" />
-                <div>
-                  <p className="font-semibold">Initial AI analysis failed</p>
-                  <p className="text-xs text-red-700 mt-0.5">
-                    Retry to generate the structured 3-bucket brief for this request.
-                  </p>
+          {/* Summary & Completeness Bar */}
+          {draftContent && (
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#0D1220] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#94A3B8]">
+                  <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[#22D3EE]">
+                    {draftContent.projectType}
+                  </span>
+                  <span>·</span>
+                  <span className="tabular-nums">Brief v{activeBrief?.version}</span>
+                  {readOnly && !isApproved && (
+                    <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-amber-300">
+                      Historical version (Read-only)
+                    </span>
+                  )}
                 </div>
+
+                {completeness && (
+                  <div className="flex items-center gap-3 text-[11px] text-[#94A3B8] tabular-nums">
+                    <span className="text-emerald-400">
+                      {completeness.confirmed} confirmed
+                    </span>
+                    <span className="text-amber-300">{completeness.unclear} unclear</span>
+                    <span className="text-orange-300">{completeness.missing} missing</span>
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={handleRetryInitial}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition cursor-pointer"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Retry Analysis
-              </button>
+              <p className="mt-2 text-sm leading-relaxed text-[#E2E8F0]">
+                {draftContent.projectSummary}
+              </p>
             </div>
           )}
-        </div>
-      )}
-
-      {/* Re-analyzing skeleton */}
-      {reanalyzing && (
-        <div className="mt-6">
-          <AnalysisSkeleton message="Re-analyzing original request with client answers..." />
-        </div>
-      )}
-
-      {/* Approved Printable Brief */}
-      {isApproved && activeBrief && (
-        <section className="mt-6">
-          <BriefPrintable
-            title={request.title}
-            originalText={request.originalText}
-            brief={activeBrief}
-          />
         </section>
-      )}
 
-      {/* Side-by-side editor for Draft / Under Review / Awaiting Client */}
-      {!isApproved && activeBrief && draftContent && !reanalyzing && (
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: immutable original request quote highlighter */}
-          <div className="lg:col-span-4">
-            <SourceQuoteViewer
-              originalText={request.originalText}
-              activeQuote={activeQuote}
-              activeTone={activeTone}
-            />
-          </div>
-
-          {/* Right: 3-bucket columns + questions + checklist */}
-          <div className="lg:col-span-8 space-y-6">
-            <BucketColumns
-              content={draftContent}
-              readOnly={readOnly}
-              onChange={(updated) => {
-                setDraftContent(updated);
-                setDirty(true);
-              }}
-              onSelectQuote={(quote, tone) => {
-                setActiveQuote(quote);
-                setActiveTone(tone);
-              }}
-            />
-
-            <QuestionSelector
-              questions={activeBrief.questions ?? []}
-              readOnly={readOnly}
-              sending={sendingQuestions}
-              onSend={handleSendQuestions}
-            />
-
-            {draftContent.checklist.length > 0 && (
-              <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <ClipboardCheck className="h-4 w-4 text-purple-600" />
-                  Developer Checklist ({draftContent.checklist.length})
+        {/* Analysis Failed Recovery */}
+        {request.status === 'ANALYSIS_FAILED' && (
+          <div className="no-print">
+            {retrying ? (
+              <AnalysisSkeleton message="Retrying initial requirement analysis..." />
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-5">
+                <div className="flex items-start gap-3 text-sm">
+                  <AlertTriangle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
+                  <div>
+                    <p className="font-semibold text-[#F8FAFC]">
+                      AI analysis is temporarily unavailable
+                    </p>
+                    <p className="text-xs text-red-200/90 mt-0.5">
+                      The original client request is safely preserved. Retry analysis to generate
+                      the 3-bucket breakdown.
+                    </p>
+                  </div>
                 </div>
-                <ul className="mt-3 space-y-2">
-                  {draftContent.checklist.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
-                    >
-                      <span className="mt-0.5 h-4 w-4 shrink-0 rounded border border-slate-300 bg-white" />
-                      <div>
-                        <p className="text-slate-800">{item.task}</p>
-                        <span className="text-[11px] font-medium uppercase text-slate-500">
-                          {item.category}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+                <Button variant="danger" size="sm" onClick={handleRetryInitial}>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry Analysis
+                </Button>
+              </div>
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Round 3.1 & 3.3 Panels */}
-      {activeBrief && !reanalyzing && (
-        <div className="no-print mt-6 space-y-6">
-          <StructuredBriefPanel
-            briefId={activeBrief.id}
-            initialBrief={activeBrief.structuredBrief}
-            readOnly={readOnly}
-            onUpdated={(sb) =>
-              setRequest((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      briefs: prev.briefs.map((b) =>
-                        b.id === activeBrief.id ? { ...b, structuredBrief: sb } : b
-                      ),
-                    }
-                  : prev
-              )
-            }
-          />
-          <RiskAnalysisPanel
-            briefId={activeBrief.id}
-            initialAnalysis={activeBrief.riskAnalysis}
-            onUpdated={(ra) =>
-              setRequest((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      briefs: prev.briefs.map((b) =>
-                        b.id === activeBrief.id ? { ...b, riskAnalysis: ra } : b
-                      ),
-                    }
-                  : prev
-              )
-            }
-          />
+        {/* Re-analyzing Skeleton */}
+        {reanalyzing && (
+          <AnalysisSkeleton message="Re-analyzing original request with client answers..." />
+        )}
+
+        {/* Workspace Sub-navigation Tabs */}
+        {activeBrief && !reanalyzing && (
+          <>
+            <div
+              role="tablist"
+              aria-label="Workspace views"
+              className="no-print flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-[#0D1220] p-1.5"
+            >
+              {(
+                [
+                  {
+                    id: 'analysis' as WorkspaceTab,
+                    label: 'Requirement Analysis',
+                    icon: Layers,
+                  },
+                  {
+                    id: 'brief' as WorkspaceTab,
+                    label: 'Structured Brief Editor',
+                    icon: FileText,
+                  },
+                  {
+                    id: 'risks' as WorkspaceTab,
+                    label: 'Risk Analysis',
+                    icon: ShieldAlert,
+                    count: activeBrief.riskAnalysis?.risks.length,
+                  },
+                  {
+                    id: 'preview' as WorkspaceTab,
+                    label: isApproved ? 'Approved Final Brief' : 'Print / Brief Preview',
+                    icon: Printer,
+                  },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-[#161F33] text-[#F8FAFC] border border-white/10 shadow-xs'
+                        : 'text-[#94A3B8] hover:text-[#F8FAFC] border border-transparent'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 ${active ? 'text-[#22D3EE]' : 'text-[#64748B]'}`}
+                    />
+                    <span>{tab.label}</span>
+                    {'count' in tab && typeof tab.count === 'number' && (
+                      <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] tabular-nums">
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab 1: Requirement Analysis Workspace (Compact Source of Truth + 3 Horizontal Lanes) */}
+            {draftContent && (
+              <div
+                role="tabpanel"
+                hidden={activeTab !== 'analysis'}
+                className={
+                  activeTab === 'analysis' ? 'zg-page-enter space-y-5 min-w-0' : 'hidden'
+                }
+              >
+                <SourceQuoteViewer
+                  originalText={request.originalText}
+                  activeQuote={activeQuote}
+                  activeTone={activeTone}
+                />
+
+                <BucketColumns
+                  content={draftContent}
+                  readOnly={readOnly}
+                  onChange={(updated) => {
+                    setDraftContent(updated);
+                    setDirty(true);
+                  }}
+                  onSelectQuote={(quote, tone) => {
+                    setActiveQuote(quote);
+                    setActiveTone(tone);
+                  }}
+                />
+
+                <QuestionSelector
+                  questions={activeBrief.questions ?? []}
+                  readOnly={readOnly}
+                  sending={sendingQuestions}
+                  onSend={handleSendQuestions}
+                />
+              </div>
+            )}
+
+            {/* Tab 2: Light Professional Brief Editor */}
+            <div
+              role="tabpanel"
+              hidden={activeTab !== 'brief'}
+              className={activeTab === 'brief' ? 'zg-page-enter' : 'hidden'}
+            >
+              <StructuredBriefPanel
+                briefId={activeBrief.id}
+                initialBrief={activeBrief.structuredBrief}
+                readOnly={readOnly}
+                onUpdated={(sb) =>
+                  setRequest((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          briefs: prev.briefs.map((b) =>
+                            b.id === activeBrief.id ? { ...b, structuredBrief: sb } : b
+                          ),
+                        }
+                      : prev
+                  )
+                }
+              />
+            </div>
+
+            {/* Tab 3: Risk Analysis */}
+            <div
+              role="tabpanel"
+              hidden={activeTab !== 'risks'}
+              className={activeTab === 'risks' ? 'zg-page-enter' : 'hidden'}
+            >
+              <RiskAnalysisPanel
+                briefId={activeBrief.id}
+                initialAnalysis={activeBrief.riskAnalysis}
+                onUpdated={(ra) =>
+                  setRequest((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          briefs: prev.briefs.map((b) =>
+                            b.id === activeBrief.id ? { ...b, riskAnalysis: ra } : b
+                          ),
+                        }
+                      : prev
+                  )
+                }
+              />
+            </div>
+
+            {/* Tab 4: Printable / Approved Final Brief */}
+            <div
+              role="tabpanel"
+              hidden={activeTab !== 'preview'}
+              className={activeTab === 'preview' ? 'zg-page-enter' : 'hidden'}
+            >
+              <BriefPrintable
+                title={request.title}
+                originalText={request.originalText}
+                brief={activeBrief}
+              />
+            </div>
+          </>
+        )}
+
+        {/* Always-Visible Client Communication & Project Activity Timeline */}
+        <div className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7">
+            <ProjectCommunication
+              id="employee-communication"
+              requestId={request.id}
+              perspective="employee"
+              counterpartName={request.client.name}
+              onUnreadChange={(count) => setUnreadMessages(count)}
+            />
+          </div>
+          <div className="lg:col-span-5">
+            <ActivityTimeline activities={request.activities ?? []} />
+          </div>
         </div>
-      )}
+      </div>
 
       {/* Version Diff Modal */}
       {showDiffModal && request && (
@@ -520,78 +734,95 @@ export function BriefReviewPage() {
       )}
 
       {/* Save as New Version Modal */}
-      {showNewVersionModal && activeBrief && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">
-              Save as New Version (v{(request.briefs[0]?.version ?? activeBrief.version) + 1})
-            </h2>
-            <p className="mt-1.5 text-sm text-slate-600">
-              Retains v{activeBrief.version} in history and records your revision with change
-              attribution.
-            </p>
-            <textarea
-              rows={3}
-              value={changeSummary}
-              onChange={(e) => setChangeSummary(e.target.value)}
-              placeholder="Briefly describe what changed (e.g., Added payment gateway scope after client call)..."
-              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-200"
-            />
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
+      {activeBrief && (
+        <Modal
+          open={showNewVersionModal}
+          onClose={() => setShowNewVersionModal(false)}
+          title={`Save as New Version (v${(request.briefs[0]?.version ?? activeBrief.version) + 1})`}
+          subtitle={`Retains v${activeBrief.version} in history and records your revision summary.`}
+          icon={<GitBranchPlus className="h-5 w-5 text-[#22D3EE]" />}
+          maxWidthClass="max-w-md"
+        >
+          <div className="p-6 space-y-4">
+            <div>
+              <label
+                htmlFor="version-change-summary"
+                className="block text-xs font-semibold text-[#CBD5E1]"
+              >
+                Change Summary
+              </label>
+              <textarea
+                id="version-change-summary"
+                rows={3}
+                autoFocus
+                value={changeSummary}
+                onChange={(e) => setChangeSummary(e.target.value)}
+                placeholder="Briefly describe what changed (e.g., Clarified payment gateway scope after client call)..."
+                className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#0D1220] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-[#64748B] focus:border-[#8B5CF6] focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => setShowNewVersionModal(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
-                disabled={creatingVersion}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={creatingVersion}
                 onClick={handleCreateNewVersion}
-                className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 disabled:opacity-60 cursor-pointer"
               >
                 {creatingVersion ? 'Saving...' : 'Create Version'}
-              </button>
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Approve Confirmation Modal */}
-      {showApproveModal && activeBrief && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900">Approve Brief v{activeBrief.version}?</h2>
-            <p className="mt-2 text-sm text-slate-600">
-              Once approved, this brief becomes read-only and immediately visible to the client as
-              the finalized, printable project scope.
+      {activeBrief && (
+        <Modal
+          open={showApproveModal}
+          onClose={() => setShowApproveModal(false)}
+          title={`Approve Brief v${activeBrief.version}?`}
+          subtitle="Approved briefs become immutable and immediately available to the client."
+          icon={<CheckCircle2 className="h-5 w-5 text-emerald-400" />}
+          maxWidthClass="max-w-md"
+        >
+          <div className="p-6 space-y-4">
+            <p className="text-sm leading-relaxed text-[#CBD5E1]">
+              Once approved, v{activeBrief.version} is locked as read-only and published to the
+              client as the final, printable project brief.
             </p>
             {dirty && (
-              <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
-                You have unsaved edits. Save your changes first if you want them included in the
-                approved brief.
-              </p>
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                You have unsaved edits in Requirement Analysis. Save your changes before approving
+                if you want them included.
+              </div>
             )}
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                autoFocus
                 onClick={() => setShowApproveModal(false)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
-              </button>
-            <button
-              type="button"
-              disabled={approving}
-              onClick={handleApprove}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
-            >
-              {approving ? 'Approving...' : 'Confirm & Approve'}
-            </button>
+              </Button>
+              <Button
+                variant="success"
+                size="sm"
+                loading={approving}
+                onClick={handleApprove}
+              >
+                {approving ? 'Approving...' : 'Confirm & Approve'}
+              </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </Layout>
   );

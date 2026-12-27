@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { GitCompare, X } from 'lucide-react';
+import { GitCompare } from 'lucide-react';
 import { apiFetch } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { getFriendlyErrorMessage } from '../../lib/errors';
 import { BriefData, BriefDiffResponse } from '../../types';
+import { Modal } from '../ui/Modal';
 
 interface VersionDiffModalProps {
   requestId: string;
@@ -36,163 +38,186 @@ export function VersionDiffModal({ requestId, briefs, onClose }: VersionDiffModa
     )
       .then(setData)
       .catch((err) => {
-        showToast(err instanceof Error ? err.message : 'Failed to compare versions', 'error');
+        showToast(getFriendlyErrorMessage(err, 'load'), 'error');
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestId, fromVersion, toVersion]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-          <div className="flex items-center gap-2 font-bold text-slate-900">
-            <GitCompare className="h-5 w-5 text-purple-600" />
-            Compare Brief Versions
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+    <Modal
+      open={true}
+      onClose={onClose}
+      title="Compare Brief Versions"
+      subtitle="Inspect requirement additions, modifications, and removals across revisions."
+      icon={<GitCompare className="h-5 w-5 text-[#22D3EE]" />}
+      maxWidthClass="max-w-3xl"
+    >
+      <div className="flex flex-wrap items-center gap-4 border-b border-white/[0.08] bg-[#0D1220] px-6 py-3.5 text-sm">
+        <label className="flex items-center gap-2 text-xs font-semibold text-[#CBD5E1]">
+          From:
+          <select
+            value={fromVersion}
+            onChange={(e) => setFromVersion(Number(e.target.value))}
+            className="rounded-lg border border-white/15 bg-[#111827] px-2.5 py-1.5 text-xs font-semibold text-[#F8FAFC] focus:border-[#8B5CF6] focus:outline-none"
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+            {sorted.map((b) => (
+              <option key={b.id} value={b.version}>
+                v{b.version} {b.status === 'APPROVED' ? '(Approved)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-xs font-semibold text-[#CBD5E1]">
+          To:
+          <select
+            value={toVersion}
+            onChange={(e) => setToVersion(Number(e.target.value))}
+            className="rounded-lg border border-white/15 bg-[#111827] px-2.5 py-1.5 text-xs font-semibold text-[#F8FAFC] focus:border-[#8B5CF6] focus:outline-none"
+          >
+            {sorted.map((b) => (
+              <option key={b.id} value={b.version}>
+                v{b.version} {b.status === 'APPROVED' ? '(Approved)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
 
-        <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 bg-slate-50 px-6 py-3 text-sm">
-          <label className="flex items-center gap-2 font-medium text-slate-700">
-            From:
-            <select
-              value={fromVersion}
-              onChange={(e) => setFromVersion(Number(e.target.value))}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold"
-            >
-              {sorted.map((b) => (
-                <option key={b.id} value={b.version}>
-                  v{b.version} {b.status === 'APPROVED' ? '(Approved)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-2 font-medium text-slate-700">
-            To:
-            <select
-              value={toVersion}
-              onChange={(e) => setToVersion(Number(e.target.value))}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold"
-            >
-              {sorted.map((b) => (
-                <option key={b.id} value={b.version}>
-                  v{b.version} {b.status === 'APPROVED' ? '(Approved)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+        {data && (
+          <div className="sm:ml-auto flex items-center gap-2 text-[11px] font-bold tabular-nums">
+            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-300">
+              +{data.diff.summary.added} added
+            </span>
+            <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-amber-300">
+              ~{data.diff.summary.modified} modified
+            </span>
+            <span className="rounded-full border border-red-500/30 bg-red-500/15 px-2.5 py-0.5 text-red-300">
+              -{data.diff.summary.removed} removed
+            </span>
+          </div>
+        )}
+      </div>
 
-          {data && (
-            <div className="ml-auto flex items-center gap-2 text-xs font-bold">
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">
-                +{data.diff.summary.added} added
-              </span>
-              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">
-                ~{data.diff.summary.modified} modified
-              </span>
-              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-red-800">
-                -{data.diff.summary.removed} removed
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-          {loading ? (
-            <div className="py-10 text-center text-sm text-slate-500">Computing version diff...</div>
-          ) : !data ? (
-            <div className="py-10 text-center text-sm text-slate-500">Select two versions to compare.</div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <div className="font-bold text-slate-700">v{data.from.version}</div>
-                  <div className="text-slate-500 mt-0.5">
-                    Source: {SOURCE_LABELS[data.from.changeSource] || data.from.changeSource}
-                  </div>
-                  {data.from.changeSummary && (
-                    <div className="mt-1 text-slate-700">{data.from.changeSummary}</div>
-                  )}
+      <div className="px-6 py-5 space-y-4">
+        {loading ? (
+          <div className="flex items-center justify-center gap-3 py-12 text-xs text-[#94A3B8]">
+            <progress
+              aria-label="Loading diff"
+              className="zg-spinner shrink-0"
+              style={{ width: '16px', height: '16px' }}
+            />
+            <span>Computing version differences...</span>
+          </div>
+        ) : !data ? (
+          <div className="py-10 text-center text-xs text-[#94A3B8]">
+            Select two versions to compare.
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-white/10 bg-[#0D1220] p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#F8FAFC] tabular-nums">
+                    v{data.from.version}
+                  </span>
+                  <span className="text-[11px] text-[#64748B]">
+                    {new Date(data.from.createdAt).toLocaleDateString()}
+                  </span>
                 </div>
-                <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-3">
-                  <div className="font-bold text-purple-900">v{data.to.version}</div>
-                  <div className="text-purple-700 mt-0.5">
-                    Source: {SOURCE_LABELS[data.to.changeSource] || data.to.changeSource}
-                    {data.to.createdBy ? ` · ${data.to.createdBy.name}` : ''}
-                  </div>
-                  {data.to.changeSummary && (
-                    <div className="mt-1 text-slate-800">{data.to.changeSummary}</div>
-                  )}
+                <div className="text-[#94A3B8] mt-1">
+                  Source: {SOURCE_LABELS[data.from.changeSource] || data.from.changeSource}
                 </div>
+                {data.from.changeSummary && (
+                  <div className="mt-1.5 text-[#CBD5E1]">{data.from.changeSummary}</div>
+                )}
               </div>
 
-              {data.diff.projectSummaryChanged && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5 text-xs space-y-1.5">
-                  <div className="font-bold uppercase text-amber-800">Project Summary Changed</div>
-                  <p className="text-red-700 line-through">{data.diff.previousSummary}</p>
-                  <p className="text-emerald-800 font-medium">{data.diff.currentSummary}</p>
+              <div className="rounded-xl border border-[#8B5CF6]/35 bg-[#8B5CF6]/10 p-3.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[#F8FAFC] tabular-nums">
+                    v{data.to.version}
+                  </span>
+                  <span className="text-[11px] text-[#CBD5E1]">
+                    {new Date(data.to.createdAt).toLocaleDateString()}
+                  </span>
                 </div>
-              )}
+                <div className="text-[#C4B5FD] mt-1">
+                  Source: {SOURCE_LABELS[data.to.changeSource] || data.to.changeSource}
+                  {data.to.createdBy ? ` · ${data.to.createdBy.name}` : ''}
+                </div>
+                {data.to.changeSummary && (
+                  <div className="mt-1.5 text-[#F8FAFC]">{data.to.changeSummary}</div>
+                )}
+              </div>
+            </div>
 
-              {data.diff.entries.length === 0 ? (
-                <p className="py-6 text-center text-sm text-slate-500">
-                  No requirement differences between v{fromVersion} and v{toVersion}.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {data.diff.entries.map((entry) => {
-                    const styles =
-                      entry.changeType === 'added'
-                        ? 'border-emerald-200 bg-emerald-50/60'
-                        : entry.changeType === 'modified'
-                        ? 'border-amber-200 bg-amber-50/60'
-                        : 'border-red-200 bg-red-50/60';
-                    const badgeStyles =
-                      entry.changeType === 'added'
-                        ? 'bg-emerald-200 text-emerald-900'
-                        : entry.changeType === 'modified'
-                        ? 'bg-amber-200 text-amber-900'
-                        : 'bg-red-200 text-red-900';
+            {data.diff.projectSummaryChanged && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs space-y-2">
+                <div className="font-bold uppercase tracking-wider text-amber-300">
+                  Project Summary Changed
+                </div>
+                <p className="text-red-300/90 line-through">{data.diff.previousSummary}</p>
+                <p className="text-emerald-300 font-medium">{data.diff.currentSummary}</p>
+              </div>
+            )}
 
-                    return (
-                      <div
-                        key={`${entry.bucket}-${entry.id}-${entry.changeType}`}
-                        className={`rounded-xl border p-3.5 text-xs ${styles}`}
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${badgeStyles}`}>
-                            {entry.changeType}
-                          </span>
-                          <span className="font-bold uppercase text-slate-600">{entry.bucket}</span>
-                          <span className="text-slate-400">·</span>
-                          <span className="text-slate-500">{entry.category}</span>
-                        </div>
-                        {entry.before && (
-                          <p className="mt-1.5 text-red-800/90">
-                            <span className="font-semibold">Before:</span> {entry.before}
-                          </p>
-                        )}
-                        {entry.after && (
-                          <p className="mt-1 text-slate-900">
-                            <span className="font-semibold">After:</span> {entry.after}
-                          </p>
-                        )}
+            {data.diff.entries.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#94A3B8]">
+                No requirement differences between v{fromVersion} and v{toVersion}.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {data.diff.entries.map((entry) => {
+                  const styles =
+                    entry.changeType === 'added'
+                      ? 'border-emerald-500/30 bg-emerald-500/[0.07]'
+                      : entry.changeType === 'modified'
+                      ? 'border-amber-500/30 bg-amber-500/[0.07]'
+                      : 'border-red-500/30 bg-red-500/[0.07]';
+                  const badgeStyles =
+                    entry.changeType === 'added'
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                      : entry.changeType === 'modified'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                      : 'bg-red-500/20 text-red-300 border-red-500/30';
+
+                  return (
+                    <div
+                      key={`${entry.bucket}-${entry.id}-${entry.changeType}`}
+                      className={`rounded-xl border p-3.5 text-xs ${styles}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${badgeStyles}`}
+                        >
+                          {entry.changeType}
+                        </span>
+                        <span className="font-bold uppercase text-[#E2E8F0]">
+                          {entry.bucket}
+                        </span>
+                        <span className="text-[#64748B]">·</span>
+                        <span className="text-[#94A3B8]">{entry.category}</span>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )}
-        </div>
+                      {entry.before && (
+                        <p className="mt-2 text-red-200/90">
+                          <span className="font-semibold text-red-300">Before:</span>{' '}
+                          {entry.before}
+                        </p>
+                      )}
+                      {entry.after && (
+                        <p className="mt-1 text-[#F8FAFC]">
+                          <span className="font-semibold text-emerald-300">After:</span>{' '}
+                          {entry.after}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

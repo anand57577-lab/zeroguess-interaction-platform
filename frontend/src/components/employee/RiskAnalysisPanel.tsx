@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ShieldAlert, Sparkles, Check, XCircle, RotateCcw, Info } from 'lucide-react';
+import { Check, Info, RotateCcw, ShieldAlert, Sparkles, XCircle } from 'lucide-react';
 import { apiFetch } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { getFriendlyErrorMessage } from '../../lib/errors';
 import { RiskAnalysis, RiskStatus } from '../../types';
+import { Button } from '../ui/Button';
 
 interface RiskAnalysisPanelProps {
   briefId: string;
@@ -11,9 +13,9 @@ interface RiskAnalysisPanelProps {
 }
 
 const SEVERITY_BADGE: Record<string, string> = {
-  high: 'bg-red-100 text-red-800 border-red-200',
-  medium: 'bg-amber-100 text-amber-800 border-amber-200',
-  low: 'bg-slate-100 text-slate-700 border-slate-200',
+  high: 'bg-red-500/15 text-red-300 border-red-500/35',
+  medium: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+  low: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -48,9 +50,9 @@ export function RiskAnalysisPanel({
       );
       setAnalysis(res.riskAnalysis);
       onUpdated(res.riskAnalysis);
-      showToast('Scope & risk analysis completed.', 'success');
+      showToast('Scope and risk check completed.', 'success');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Risk analysis failed', 'error');
+      showToast(getFriendlyErrorMessage(err, 'risk'), 'error');
     } finally {
       setRunning(false);
     }
@@ -66,7 +68,7 @@ export function RiskAnalysisPanel({
       });
       onUpdated(next);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to update risk status', 'error');
+      showToast(getFriendlyErrorMessage(err, 'save'), 'error');
     } finally {
       setSaving(false);
     }
@@ -85,65 +87,75 @@ export function RiskAnalysisPanel({
     : [];
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section
+      aria-labelledby="risk-analysis-heading"
+      className="rounded-2xl border border-white/10 bg-[#111827] p-6 shadow-lg"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div>
-          <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <ShieldAlert className="h-4 w-4 text-purple-600" />
-            AI Scope & Risk Analysis
+          <div className="flex items-center gap-2 font-display text-base font-bold text-[#F8FAFC]">
+            <ShieldAlert className="h-4 w-4 text-[#22D3EE]" />
+            <h2 id="risk-analysis-heading">Scope &amp; Risk Analysis</h2>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Flags potential conflicts, dependencies, and tight timelines for human review.
+          <p className="mt-1 text-xs text-[#94A3B8]">
+            Surfaces potential scope conflicts, dependencies, and tight timelines for human
+            evaluation.
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={running || saving}
+        <Button
+          variant="primary"
+          size="sm"
+          loading={running}
+          disabled={saving}
           onClick={handleRun}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 disabled:opacity-60 cursor-pointer"
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          {!running && <Sparkles className="h-3.5 w-3.5" />}
           {running ? 'Analyzing...' : analysis ? 'Re-run Risk Check' : 'Run Risk Check'}
-        </button>
+        </Button>
       </div>
 
       {running && (
-        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-purple-200 bg-purple-50 p-4 text-xs font-medium text-purple-800">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-purple-300 border-t-purple-700" />
-          Checking for potential scope conflicts, dependencies, and timeline risks...
+        <div className="mt-5 flex items-center gap-3 rounded-xl border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 p-4 text-xs font-medium text-[#E2E8F0]">
+          <progress
+            aria-label="Running risk analysis"
+            className="zg-spinner shrink-0"
+            style={{ width: '16px', height: '16px' }}
+          />
+          <span>Evaluating scope conflicts, external dependencies, and timeline risks...</span>
         </div>
       )}
 
       {!analysis && !running ? (
-        <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
-          No risk analysis has been run on this version yet. Click{' '}
-          <strong>Run Risk Check</strong> to flag potential concerns.
+        <div className="mt-5 rounded-xl border border-dashed border-white/15 bg-[#0D1220] p-8 text-center text-xs text-[#94A3B8]">
+          No risk analysis has been run on this version yet. Select{' '}
+          <strong className="text-[#F8FAFC]">Run Risk Check</strong> to flag potential delivery
+          concerns.
         </div>
       ) : (
         analysis &&
         !running && (
-          <div className="mt-4 space-y-4">
+          <div className="mt-5 space-y-5">
             {/* Explicit Uncertainty Disclaimer */}
-            <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-900">
-              <Info className="h-4 w-4 shrink-0 mt-0.5 text-indigo-600" />
-              <div>
-                <p className="font-semibold">{analysis.overallAssessment}</p>
-                <p className="mt-1 text-indigo-800">{analysis.uncertaintyNote}</p>
+            <div className="flex items-start gap-3 rounded-xl border border-[#22D3EE]/25 bg-[#22D3EE]/[0.07] p-4 text-xs">
+              <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#22D3EE]" />
+              <div className="space-y-1">
+                <p className="font-semibold text-[#F8FAFC]">{analysis.overallAssessment}</p>
+                <p className="text-[#CBD5E1] leading-relaxed">{analysis.uncertaintyNote}</p>
               </div>
             </div>
 
             {/* Status filter */}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['ALL', 'OPEN', 'ACKNOWLEDGED', 'DISMISSED'] as const).map((s) => (
                 <button
                   key={s}
                   type="button"
                   onClick={() => setFilter(s)}
-                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer transition ${
+                  className={`rounded-lg border px-3 py-1 text-[11px] font-semibold cursor-pointer transition ${
                     filter === s
-                      ? 'border-purple-600 bg-purple-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-purple-300'
+                      ? 'border-[#8B5CF6]/50 bg-[#8B5CF6]/20 text-[#F8FAFC]'
+                      : 'border-white/10 bg-[#0D1220] text-[#94A3B8] hover:text-[#F8FAFC]'
                   }`}
                 >
                   {s === 'ALL' ? `All (${analysis.risks.length})` : s}
@@ -153,36 +165,44 @@ export function RiskAnalysisPanel({
 
             <div className="space-y-3">
               {visibleRisks.length === 0 ? (
-                <p className="text-xs italic text-slate-500">No risk items match this filter.</p>
+                <p className="py-4 text-center text-xs italic text-[#64748B]">
+                  No risk items match this filter.
+                </p>
               ) : (
                 visibleRisks.map((risk) => (
-                  <div
+                  <article
                     key={risk.id}
                     className={`rounded-xl border p-4 transition ${
                       risk.status === 'DISMISSED'
-                        ? 'border-slate-200 bg-slate-50 opacity-70'
+                        ? 'border-white/[0.06] bg-[#0D1220]/60 opacity-65'
                         : risk.status === 'ACKNOWLEDGED'
-                        ? 'border-emerald-200 bg-emerald-50/30'
-                        : 'border-slate-200 bg-white'
+                        ? 'border-emerald-500/25 bg-emerald-500/[0.04]'
+                        : 'border-white/10 bg-[#0D1220]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                             SEVERITY_BADGE[risk.severity] || SEVERITY_BADGE.low
                           }`}
                         >
-                          {risk.severity}
+                          {risk.severity} severity
                         </span>
-                        <span className="text-[11px] font-semibold text-purple-700">
+                        <span className="text-[11px] font-semibold text-[#22D3EE]">
                           {TYPE_LABEL[risk.type] || risk.type}
                         </span>
-                        {risk.status !== 'OPEN' && (
-                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
-                            {risk.status}
-                          </span>
-                        )}
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                            risk.status === 'ACKNOWLEDGED'
+                              ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                              : risk.status === 'DISMISSED'
+                              ? 'border-white/10 bg-white/[0.05] text-[#94A3B8]'
+                              : 'border-amber-500/30 bg-amber-500/15 text-amber-300'
+                          }`}
+                        >
+                          {risk.status}
+                        </span>
                       </div>
 
                       <div className="flex items-center gap-1.5">
@@ -190,7 +210,7 @@ export function RiskAnalysisPanel({
                           <button
                             type="button"
                             onClick={() => updateRiskStatus(risk.id, 'ACKNOWLEDGED')}
-                            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20 transition cursor-pointer"
                           >
                             <Check className="h-3 w-3" /> Acknowledge
                           </button>
@@ -199,7 +219,7 @@ export function RiskAnalysisPanel({
                           <button
                             type="button"
                             onClick={() => updateRiskStatus(risk.id, 'DISMISSED')}
-                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#111827] px-2.5 py-1 text-[11px] font-semibold text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-white/[0.06] transition cursor-pointer"
                           >
                             <XCircle className="h-3 w-3" /> Dismiss
                           </button>
@@ -207,7 +227,7 @@ export function RiskAnalysisPanel({
                           <button
                             type="button"
                             onClick={() => updateRiskStatus(risk.id, 'OPEN')}
-                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#111827] px-2.5 py-1 text-[11px] font-semibold text-[#CBD5E1] hover:bg-white/[0.06] transition cursor-pointer"
                           >
                             <RotateCcw className="h-3 w-3" /> Restore
                           </button>
@@ -215,13 +235,32 @@ export function RiskAnalysisPanel({
                       </div>
                     </div>
 
-                    <h4 className="mt-2 text-sm font-bold text-slate-900">{risk.title}</h4>
-                    <p className="mt-1 text-xs text-slate-700">{risk.explanation}</p>
-                    <p className="mt-2 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-800">
-                      <span className="font-semibold text-purple-700">Suggested action:</span>{' '}
-                      {risk.suggestedAction}
+                    <h3 className="mt-2.5 font-display text-sm font-bold text-[#F8FAFC]">
+                      {risk.title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1]">
+                      {risk.explanation}
                     </p>
-                  </div>
+
+                    {risk.relatedItemIds && risk.relatedItemIds.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#94A3B8]">
+                        <span>Related items:</span>
+                        {risk.relatedItemIds.map((rid) => (
+                          <code
+                            key={rid}
+                            className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-[#C4B5FD]"
+                          >
+                            {rid}
+                          </code>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="mt-3 rounded-lg border border-white/[0.07] bg-[#111827] px-3.5 py-2.5 text-xs text-[#E2E8F0]">
+                      <span className="font-semibold text-[#C4B5FD]">Suggested action:</span>{' '}
+                      {risk.suggestedAction}
+                    </div>
+                  </article>
                 ))
               )}
             </div>

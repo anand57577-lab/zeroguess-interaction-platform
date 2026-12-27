@@ -2,9 +2,15 @@
 
 ### AI-Powered Project Requirement Analysis & Brief Management
 
-\<p align="center">   \<strong>Less Guesswork. Clearer Requirements. Better Projects.\</strong> \</p>
+<p align="center">
+  <strong>Less Guesswork. Clearer Requirements. Better Projects.</strong>
+</p>
 
-\<p align="center">   \<a href="[https://zeroguess.vercel.app](https://zeroguess.vercel.app)">Live Demo\</a> ·   \<a href="[https://github.com/pujalokku49-stack/zeroguess](https://github.com/pujalokku49-stack/zeroguess)">GitHub Repository\</a> \</p>
+<p align="center">
+  <a href="https://zeroguess-interaction-platform.vercel.app/">Live Demo</a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/anand57577-lab/zeroguess-interaction-platform.git">GitHub Repository</a>
+</p>
 
 ## About the Project
 
@@ -119,9 +125,9 @@ Client Submits Project Request
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/pujalokku49-stack/zeroguess.git
+git clone https://github.com/anand57577-lab/zeroguess-interaction-platform.git
 
-cd zeroguess
+cd zeroguess-interaction-platform
 ```
 
 ### 2. Install Dependencies
@@ -204,8 +210,8 @@ Configure production environment variables securely on the respective hosting pl
 | Project      | ZEROGUESS                                                                                                |
 | Team         | The Code Crackers                                                                                        |
 | Category     | AI-Powered Full Stack Application                                                                        |
-| Live Website | [https://zeroguess.vercel.app](https://zeroguess.vercel.app)                                             |
-| Repository   | [https://github.com/pujalokku49-stack/zeroguess.git](https://github.com/pujalokku49-stack/zeroguess.git) |
+| Live Website | [https://zeroguess-interaction-platform.vercel.app/](https://zeroguess-interaction-platform.vercel.app/)                                             |
+| Repository   | [https://github.com/anand57577-lab/zeroguess-interaction-platform.git](https://github.com/anand57577-lab/zeroguess-interaction-platform.git) |
 
 ## Author & Team
 

@@ -1,13 +1,45 @@
 import dotenv from 'dotenv';
 import type { SignOptions } from 'jsonwebtoken';
-import type { StringValue as MsStringValue } from 'ms';
 import { z } from 'zod';
 
 dotenv.config();
 
+type DurationUnit =
+  | 'years'
+  | 'year'
+  | 'yrs'
+  | 'yr'
+  | 'y'
+  | 'weeks'
+  | 'week'
+  | 'w'
+  | 'days'
+  | 'day'
+  | 'd'
+  | 'hours'
+  | 'hour'
+  | 'hrs'
+  | 'hr'
+  | 'h'
+  | 'minutes'
+  | 'minute'
+  | 'mins'
+  | 'min'
+  | 'm'
+  | 'seconds'
+  | 'second'
+  | 'secs'
+  | 'sec'
+  | 's'
+  | 'milliseconds'
+  | 'millisecond'
+  | 'msecs'
+  | 'msec'
+  | 'ms';
+
 type JwtExpiresIn = NonNullable<SignOptions['expiresIn']>;
 
-const MS_UNIT_MAP: Readonly<Record<string, MsStringValue extends `${number}${infer U}` ? U : never>> = {
+const MS_UNIT_MAP: Readonly<Record<string, DurationUnit>> = {
   years: 'years',
   year: 'year',
   yrs: 'yrs',
@@ -57,7 +89,7 @@ function parseJwtExpiresIn(raw: string): JwtExpiresIn | null {
   const normalizedUnit = MS_UNIT_MAP[unitToken.toLowerCase()];
   if (!normalizedUnit) return null;
 
-  const formatted: MsStringValue = `${num}${normalizedUnit}`;
+  const formatted: `${number}${DurationUnit}` = `${num}${normalizedUnit}`;
   return formatted;
 }
 
@@ -141,7 +173,7 @@ function loadEnv(): Env {
     return validateEnv(process.env);
   } catch (err) {
     console.error(err instanceof Error ? err.message : 'Invalid environment configuration');
-    process.exit(1);
+    return process.exit(1);
   }
 }
 

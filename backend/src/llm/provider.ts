@@ -13,6 +13,8 @@ export interface LLMProvider {
   generateJson(options: LLMGenerateOptions): Promise<string>;
 }
 
+export type LLMProviderName = 'gemini' | 'openai';
+
 export type LLMErrorCode =
   | 'VALIDATION_FAILED'
   | 'RATE_LIMITED'
@@ -31,8 +33,22 @@ export class LLMAnalysisError extends Error {
   }
 }
 
-export function getLLMProvider(providerName: 'gemini' | 'openai' = env.LLM_PROVIDER): LLMProvider {
-  if (providerName === 'openai') {
+export function parseLLMProviderName(value: unknown): LLMProviderName {
+  if (value === 'openai') {
+    return 'openai';
+  }
+  if (value === 'gemini') {
+    return 'gemini';
+  }
+  throw new LLMAnalysisError(
+    'CONFIG_ERROR',
+    `Unsupported LLM provider "${String(value)}". Expected "gemini" or "openai".`
+  );
+}
+
+export function getLLMProvider(providerName: LLMProviderName = env.LLM_PROVIDER): LLMProvider {
+  const resolvedProvider = parseLLMProviderName(providerName);
+  if (resolvedProvider === 'openai') {
     return new OpenAIProvider();
   }
   return new GeminiProvider();

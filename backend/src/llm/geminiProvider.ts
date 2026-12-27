@@ -63,7 +63,7 @@ export async function withTimeout<T>(
   ms: number,
   timeoutMessage: string
 ): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       promise,

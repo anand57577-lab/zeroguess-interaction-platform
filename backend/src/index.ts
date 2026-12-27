@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env';
@@ -21,7 +21,7 @@ app.use(
 );
 app.use(express.json({ limit: '250kb' }));
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'zeroguess-api' });
 });
 
@@ -32,7 +32,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/briefs', briefRoutes);
 app.use('/api/messages', messageRoutes);
 
-app.use((_req, res) => {
+app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: 'Endpoint not found' });
 });
 

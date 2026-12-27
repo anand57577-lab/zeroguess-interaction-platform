@@ -1,120 +1,232 @@
-# ZeroGuess
+# ZEROGUESS
 
-ZeroGuess turns vague client project requests into structured, editable project briefs. It separates confirmed facts, unclear requirements, and missing decisions, and keeps clients, employees, and the immutable original request in one review workflow.
+### AI-Powered Project Requirement Analysis & Brief Management
 
-## Stack
+\<p align="center">   \<strong>Less Guesswork. Clearer Requirements. Better Projects.\</strong> \</p>
 
-- React 19, Vite, Tailwind CSS, React Router
-- Node.js, Express, TypeScript
-- Prisma and PostgreSQL
-- JWT and bcrypt
-- Google Gemini through `@google/generative-ai`, behind a swappable LLM provider interface
-- Zod for API and LLM output validation
+\<p align="center">   \<a href="[https://zeroguess.vercel.app](https://zeroguess.vercel.app)">Live Demo\</a> ·   \<a href="[https://github.com/pujalokku49-stack/zeroguess](https://github.com/pujalokku49-stack/zeroguess)">GitHub Repository\</a> \</p>
 
-## Setup
+## About the Project
 
-Prerequisites: Node.js 20+, npm, PostgreSQL, and a Gemini API key.
+**ZEROGUESS** is an AI-powered platform that transforms vague client project requests into clear, structured and actionable project briefs.
 
-1. Install dependencies:
+Clients often submit incomplete requirements, leading to misunderstandings, scope confusion and unnecessary development rework.
 
-```powershell
+ZEROGUESS uses Large Language Models (LLMs) to analyze project requests, identify missing information, detect ambiguities and generate clarification questions. It provides a collaborative workspace where employees can review requirements, communicate directly with clients and approve finalized project briefs.
+
+## Key Features
+
+- **AI Requirement Analysis:** Converts natural-language project requests into structured requirements.
+- **Requirement Classification:** Separates information into Confirmed, Unclear and Missing categories.
+- **Source Verification:** Connects extracted requirements with the original client request and supporting text.
+- **Smart Clarification:** Generates relevant questions to resolve ambiguities and missing information.
+- **Client–Employee Real-Time Chat:** Provides project-specific messaging for direct communication between clients and employees.
+- **Persistent Chat History:** Stores conversations so both parties can access previous messages and maintain communication context.
+- **Project Activity Tracking:** Helps clients follow important project updates, review progress and understand pending actions.
+- **AI Re-Analysis:** Updates requirement analysis using additional client information.
+- **Structured Project Brief:** Organizes project objectives, features, deliverables, constraints and acceptance criteria.
+- **Version Management:** Maintains project brief versions and tracks changes.
+- **Risk Analysis:** Identifies scope conflicts, dependencies, timeline concerns, budget concerns and ambiguity risks.
+- **Approval Workflow:** Allows employees to validate and approve the final project brief.
+- **Role-Based Access:** Provides separate client and employee dashboards.
+- **Demo Environment:** Supports restricted demo accounts and isolated demo data.
+
+## How It Works
+
+```text
+Client Submits Project Request
+             |
+             v
+      AI Requirement Analysis
+             |
+             v
+   Confirmed | Unclear | Missing
+             |
+             v
+    Employee Reviews Analysis
+             |
+             v
+     Clarification Questions
+             |
+             v
+  Client–Employee Communication
+       (Project-Based Chat)
+             |
+             v
+       Client Responds
+             |
+             v
+       AI Re-Analysis
+             |
+             v
+    Structured Project Brief
+             |
+             v
+      Employee Approval
+             |
+             v
+       Final Project Brief
+```
+
+## Technology Stack
+
+| Category            | Technologies                    |
+| ------------------- | ------------------------------- |
+| Frontend            | React 19, Vite                  |
+| Styling             | Tailwind CSS                    |
+| Routing             | React Router                    |
+| Backend             | Node.js, Express.js, TypeScript |
+| Database            | PostgreSQL                      |
+| ORM                 | Prisma                          |
+| Authentication      | JWT, bcrypt                     |
+| AI Integration      | Google Gemini                   |
+| Validation          | Zod                             |
+| Frontend Deployment | Vercel                          |
+| Backend Deployment  | Render                          |
+
+## Project Architecture
+
+```text
+       React + Vite Frontend
+                |
+                v
+          Express REST API
+                |
+     +----------+-----------+
+     |          |           |
+     v          v           v
+   Auth       AI Service   Chat Service
+                |           |
+                v           v
+             Gemini     Message Storage
+                            |
+                            v
+                       PostgreSQL
+                            ^
+                            |
+                       Prisma ORM
+```
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 20+
+- npm
+- PostgreSQL
+- Google Gemini API key
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/pujalokku49-stack/zeroguess.git
+
+cd zeroguess
+```
+
+### 2. Install Dependencies
+
+```bash
 npm install
 npm install --prefix backend
 npm install --prefix frontend
 ```
 
-2. Create `backend/.env` from `backend/.env.example` and set:
+### 3. Configure Environment Variables
 
-```text
-DATABASE_URL
-JWT_SECRET
-GEMINI_API_KEY
+Create `backend/.env`:
+
+```env
+DATABASE_URL="your_postgresql_connection_url"
+JWT_SECRET="your_secure_jwt_secret"
+GEMINI_API_KEY="your_gemini_api_key"
+LLM_PROVIDER="gemini"
 ```
 
-`CORS_ORIGIN`, `PORT`, `LLM_PROVIDER`, and model settings have working defaults in `.env.example`.
+### 4. Initialize Database
 
-3. Generate Prisma Client, migrate, and seed:
-
-```powershell
+```bash
 npm run prisma:migrate
 npm run prisma:seed
 ```
 
-4. Start the API and web app:
+### 5. Start the Application
 
-```powershell
+```bash
 npm run dev
 ```
 
-Open `http://localhost:5173`. The API runs at `http://localhost:4000/api`.
+Open the application:
 
-For a one-command demo setup, run `npm run demo` after PostgreSQL and `backend/.env` are configured. It migrates, seeds, and starts both applications.
+- Frontend: [http://localhost:5173](http://localhost:5173)
+- Backend: [http://localhost:4000/api](http://localhost:4000/api)
 
-## Demo Accounts
+## Project Structure
 
-For local development only; do not use these credentials in production. Both local accounts use `Password123!`. Public registration always creates a client account.
-
-| Role | Email |
-|---|---|
-| Employee | `employee@zeroguess.dev` |
-| Client | `client@zeroguess.dev` |
-
-The seed creates a sample request: "I want a modern website for my business, quickly".
-
-Public registration always creates client accounts. To provision a private employee in production, set `BOOTSTRAP_EMPLOYEE_EMAIL` and `BOOTSTRAP_EMPLOYEE_PASSWORD` as private backend environment variables, then run the seed. Use a password of at least 16 characters. After the account is created, remove both bootstrap variables; the employee account remains available for login.
-
-In production, the public demo login uses `DEMO_CLIENT` and `DEMO_EMPLOYEE` accounts. Requests created through the shared demo client are visible to all demo client and demo employee users. The dashboard warns users to enter fictional information only; do not submit personal, confidential, or real project details. Normal registered client requests are not marked as demo data and are not visible to the demo employee. To enable employee autofill, set `VITE_DEMO_EMPLOYEE_EMAIL` and `VITE_DEMO_EMPLOYEE_PASSWORD` in Vercel, and set matching `DEMO_EMPLOYEE_EMAIL` and `DEMO_EMPLOYEE_PASSWORD` values as private Render environment variables so the seed can provision the restricted account. Use a demo password of at least 16 characters. The `VITE_` credentials are included in public frontend assets and are not secrets. The API enforces that the demo employee can only view or change requests with `isDemo=true`. Remove the backend demo employee variables after provisioning.
-
-## Demo Flow
-
-1. Register or log in as the employee.
-2. Open the sample request and review confirmed, unclear, and missing items.
-3. Edit or move items, highlight source quotes, and select clarification questions to send.
-4. Log out and log in as the client.
-5. Open the request and answer the sent questions.
-6. Return to the employee view and run "Re-analyze w/ Answers".
-7. Review the new brief version, approve it, and confirm that it is visible only to the client in printable form.
-
-## LLM Test
-
-The LLM test script runs three vague project prompts:
-
-```powershell
-npm --prefix backend run test:llm
+```text
+ZEROGUESS/
+├── frontend/       # React application
+├── backend/        # Express API and business logic
+│   ├── src/
+│   └── prisma/     # Database schema and migrations
+├── package.json
+└── README.md
 ```
 
-It requires `GEMINI_API_KEY` in `backend/.env`. The provider can be swapped through `LLM_PROVIDER=openai`; the optional OpenAI provider is selected by environment configuration.
+## Security & Reliability
 
-## API Overview
+- JWT-based authentication and role-based authorization.
+- bcrypt password hashing.
+- Zod-based input and AI output validation.
+- API rate limiting and security headers.
+- Prompt-injection safeguards.
+- Source-grounded requirement verification.
+- Secure, role-based client–employee communication.
+- Persistent project-specific message history.
+- Client data isolation and restricted demo access.
+- Backend-only storage of private API credentials.
 
-Endpoints accept and return JSON. All endpoints require JWT authentication except `GET /api/health`, `POST /api/auth/register`, and `POST /api/auth/login`.
+## Deployment
 
-- `GET /api/health`
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `POST /api/requests`
-- `GET /api/requests`
-- `GET /api/requests/:id`
-- `POST /api/requests/:id/retry-analysis`
-- `GET /api/questions/pending`
-- `POST /api/questions/:id/answer`
-- `GET /api/admin/requests`
-- `GET /api/admin/requests/:id`
-- `POST /api/admin/requests/:id/retry-analysis`
-- `PUT /api/briefs/:id`
-- `POST /api/briefs/:id/questions/send`
-- `POST /api/briefs/:id/reanalyze`
-- `POST /api/briefs/:id/approve`
+| Component  | Platform      |
+| ---------- | ------------- |
+| Frontend   | Vercel        |
+| Backend    | Render        |
+| Database   | PostgreSQL    |
+| AI Service | Google Gemini |
 
-## Final Test Checklist
+Configure production environment variables securely on the respective hosting platforms.
 
-- Run `npm run build` and confirm both applications compile.
-- Submit "I want a modern website for my business, quickly" and confirm it produces unclear items, missing decisions, and relevant questions.
-- Confirm every confirmed and unclear `sourceQuote` is an exact substring of the original request or a client answer.
-- Send and answer a clarification question, then re-analyze and confirm a higher brief version is created.
-- Log in as two different clients and confirm neither can read the other's request detail.
-- Confirm a client cannot call employee endpoints or approve a brief.
-- Confirm approved brief content is shown to the client and drafts remain hidden.
-- Test the print/PDF view and the initial/re-analysis retry states.
-- Test invalid JSON, missing API keys, provider timeouts, and rate-limit responses from a safe local environment.
+## Project Information
+
+| Detail       | Information                                                                                              |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| Project      | ZEROGUESS                                                                                                |
+| Team         | The Code Crackers                                                                                        |
+| Category     | AI-Powered Full Stack Application                                                                        |
+| Live Website | [https://zeroguess.vercel.app](https://zeroguess.vercel.app)                                             |
+| Repository   | [https://github.com/pujalokku49-stack/zeroguess.git](https://github.com/pujalokku49-stack/zeroguess.git) |
+
+## Author & Team
+
+**Team Leader — ANAND S**
+
+- Full Stack & AI Development
+- Email: [anand.57577@gmail.com](mailto\:anand.57577@gmail.com)
+
+**Team Member — PUJA LOKKU**
+
+- Full Stack Development
+- Email: [pujalokku49@gmail.com](mailto\:pujalokku49@gmail.com)
+
+## Conclusion
+
+ZEROGUESS bridges the communication gap between clients and development teams by combining AI-powered requirement analysis with direct client–employee communication, collaborative review and structured project brief management.
+
+By bringing requirement clarification, persistent communication and human approval into one platform, ZEROGUESS helps reduce assumptions, improve transparency and establish a reliable foundation for successful project development.
+
+---
+
+\<p align="center">
+&#x20; \<strong>ZEROGUESS — Less Guesswork. Better Projects.\</strong>
+\</p>

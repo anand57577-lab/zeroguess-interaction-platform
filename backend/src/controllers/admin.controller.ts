@@ -4,8 +4,15 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { buildProjectActivityTimeline } from '../lib/activityTimeline';
 import { computeCompletenessScore } from '../lib/completeness';
+import {
+  ensureApprovedReportsForRequest,
+  generateAndStoreApprovedReport,
+  REPORT_METADATA_SELECT,
+} from '../lib/reportService';
+import { computeDeterministicRiskScore } from '../lib/riskScoring';
 import { reanalyzeWithAnswers } from '../llm/analyzer';
 import { LLMAnalysisError } from '../llm/provider';
+import { RiskAnalysis, StructuredBrief } from '../llm/round3Schemas';
 import { BriefContent, briefContentSchema } from '../llm/schemas';
 import { runAndStoreInitialAnalysis } from './request.controller';
 
@@ -62,6 +69,8 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
           version: true,
           status: true,
           content: true,
+          structuredBrief: true,
+          riskAnalysis: true,
           approvedAt: true,
           _count: {
             select: {
@@ -71,6 +80,11 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
             },
           },
         },
+      },
+      reports: {
+        orderBy: [{ reportVersion: 'desc' }, { approvedAt: 'desc' }],
+        take: 1,
+        select: REPORT_METADATA_SELECT,
       },
       _count: {
         select: {
@@ -91,6 +105,14 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
       const completeness = latestBrief
         ? computeCompletenessScore(latestBrief.content as unknown as BriefContent).score
         : 0;
+      const riskSummary = latestBrief
+        ? computeDeterministicRiskScore({
+            content: latestBrief.content as unknown as BriefContent,
+            structuredBrief:
+              (latestBrief.structuredBrief as unknown as StructuredBrief | null) ?? null,
+            riskAnalysis: (latestBrief.riskAnalysis as unknown as RiskAnalysis | null) ?? null,
+          })
+        : null;
       return {
         id: r.id,
         title: r.title,
@@ -100,6 +122,7 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
         updatedAt: r.updatedAt,
         client: r.client,
         unreadMessagesCount: r._count.messages,
+        latestReport: r.reports[0] ?? null,
         latestBrief: latestBrief
           ? {
               id: latestBrief.id,
@@ -108,6 +131,8 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
               approvedAt: latestBrief.approvedAt,
               answeredQuestionsCount: latestBrief._count.questions,
               completenessScore: completeness,
+              riskScore: riskSummary?.score ?? null,
+              riskLevel: riskSummary?.levelLabel ?? null,
             }
           : null,
       };
@@ -117,6 +142,21 @@ export async function listAllRequests(req: Request, res: Response): Promise<void
 
 export async function getAdminRequestById(req: Request, res: Response): Promise<void> {
   const id = String(req.params.id);
+
+  const existingCheck = await prisma.projectRequest.findFirst({
+    where: {
+      id,
+      ...(req.user?.role === Role.DEMO_EMPLOYEE ? { isDemo: true } : {}),
+    },
+    select: { id: true },
+  });
+
+  if (!existingCheck) {
+    res.status(404).json({ error: 'Project request not found' });
+    return;
+  }
+
+  await ensureApprovedReportsForRequest(existingCheck.id);
 
   const request = await prisma.projectRequest.findFirst({
     where: {
@@ -136,6 +176,9 @@ export async function getAdminRequestById(req: Request, res: Response): Promise<
           createdBy: {
             select: { id: true, name: true },
           },
+          report: {
+            select: REPORT_METADATA_SELECT,
+          },
           questions: {
             orderBy: { createdAt: 'asc' },
             include: {
@@ -146,6 +189,10 @@ export async function getAdminRequestById(req: Request, res: Response): Promise<
             },
           },
         },
+      },
+      reports: {
+        orderBy: [{ reportVersion: 'desc' }, { approvedAt: 'desc' }],
+        select: REPORT_METADATA_SELECT,
       },
       _count: {
         select: {
@@ -165,6 +212,15 @@ export async function getAdminRequestById(req: Request, res: Response): Promise<
     return;
   }
 
+  const briefsWithRisk = request.briefs.map((b) => ({
+    ...b,
+    riskScore: computeDeterministicRiskScore({
+      content: b.content as unknown as BriefContent,
+      structuredBrief: (b.structuredBrief as unknown as StructuredBrief | null) ?? null,
+      riskAnalysis: (b.riskAnalysis as unknown as RiskAnalysis | null) ?? null,
+    }),
+  }));
+
   const activities = buildProjectActivityTimeline(request, {
     includeInternalDetails: true,
   });
@@ -172,6 +228,8 @@ export async function getAdminRequestById(req: Request, res: Response): Promise<
   res.json({
     request: {
       ...request,
+      briefs: briefsWithRisk,
+      latestReport: request.reports[0] ?? null,
       unreadMessagesCount: request._count.messages,
       activities,
     },
@@ -528,9 +586,15 @@ export async function approveBrief(req: Request, res: Response): Promise<void> {
     return approved;
   });
 
+  const report = await generateAndStoreApprovedReport(updatedBrief.id);
+
   res.json({
-    message: 'Brief approved and finalized for the client.',
+    message:
+      report.status === 'READY'
+        ? 'Brief approved and PDF report generated for the client.'
+        : 'Brief approved, but PDF report generation failed. You can retry report generation.',
     brief: updatedBrief,
+    report,
     requestStatus: RequestStatus.APPROVED,
   });
 }

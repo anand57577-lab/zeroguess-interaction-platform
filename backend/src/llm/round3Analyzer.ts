@@ -142,6 +142,7 @@ OUTPUT ONLY valid JSON (no markdown fences, no commentary) matching:
       "severity": "high" | "medium" | "low",
       "title": "string",
       "explanation": "string",
+      "impact": "string (concise potential business or delivery impact)",
       "suggestedAction": "string",
       "relatedItemIds": ["string"],
       "status": "OPEN"

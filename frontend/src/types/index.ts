@@ -93,6 +93,7 @@ export interface ClientRequestSummary {
   pendingQuestionsCount: number;
   hasApprovedBrief: boolean;
   latestBriefVersion: number | null;
+  latestReport?: ApprovedReportSummary | null;
   unreadMessagesCount?: number;
   nextStep?: string;
   latestEmployeeUpdate?: LatestEmployeeUpdate | null;
@@ -157,10 +158,60 @@ export interface RiskObservation {
   severity: RiskSeverity;
   title: string;
   explanation: string;
+  impact?: string;
   suggestedAction: string;
   relatedItemIds: string[];
   status: RiskStatus;
   employeeNote?: string;
+}
+
+export type RiskLevel = 'VERY_LOW' | 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+
+export interface RiskFactorBreakdown {
+  key: string;
+  label: string;
+  points: number;
+  maxPoints: number;
+  detail: string;
+}
+
+export interface DeterministicRiskScore {
+  score: number;
+  level: RiskLevel;
+  levelLabel: string;
+  methodology: string;
+  factors: RiskFactorBreakdown[];
+  counts: {
+    openHighRisks: number;
+    openRisks: number;
+    acknowledgedRisks: number;
+    dismissedRisks: number;
+    missingItems: number;
+    unclearItems: number;
+  };
+}
+
+export type ReportStatus = 'READY' | 'FAILED';
+
+export interface ApprovedReportSummary {
+  id: string;
+  requestId: string;
+  briefId: string;
+  reportVersion: number;
+  title: string;
+  status: ReportStatus;
+  riskScore: number;
+  riskLevel: RiskLevel | string;
+  completenessScore: number;
+  errorMessage: string | null;
+  generatedAt: string | null;
+  approvedAt: string;
+  createdAt: string;
+  request?: { id: string; title: string };
+  brief?: {
+    version: number;
+    approvedBy?: { id: string; name: string } | null;
+  };
 }
 
 export interface RiskAnalysis {
@@ -210,6 +261,8 @@ export interface BriefData {
   content: BriefContent;
   structuredBrief?: StructuredBrief | null;
   riskAnalysis?: RiskAnalysis | null;
+  riskScore?: DeterministicRiskScore;
+  report?: ApprovedReportSummary | null;
   changeSource?: ChangeSource;
   changeSummary?: string | null;
   createdBy?: { id: string; name: string } | null;
@@ -264,6 +317,8 @@ export interface ClientRequestDetailData {
   createdAt: string;
   updatedAt: string;
   approvedBrief: BriefData | null;
+  latestReport?: ApprovedReportSummary | null;
+  reports?: ApprovedReportSummary[];
   questions: QuestionData[];
   activities?: ActivityEvent[];
   unreadMessagesCount?: number;
@@ -296,6 +351,7 @@ export interface AdminRequestSummary {
   updatedAt: string;
   client: { id: string; name: string; email: string };
   unreadMessagesCount?: number;
+  latestReport?: ApprovedReportSummary | null;
   latestBrief: {
     id: string;
     version: number;
@@ -303,6 +359,8 @@ export interface AdminRequestSummary {
     approvedAt: string | null;
     answeredQuestionsCount: number;
     completenessScore?: number;
+    riskScore?: number | null;
+    riskLevel?: string | null;
   } | null;
 }
 
@@ -315,6 +373,8 @@ export interface AdminRequestDetailData {
   updatedAt: string;
   client: { id: string; name: string; email: string };
   briefs: BriefData[];
+  reports?: ApprovedReportSummary[];
+  latestReport?: ApprovedReportSummary | null;
   unreadMessagesCount?: number;
   activities?: ActivityEvent[];
 }

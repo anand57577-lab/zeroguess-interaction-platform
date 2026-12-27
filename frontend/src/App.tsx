@@ -9,6 +9,7 @@ import { ClientDashboard } from './pages/client/ClientDashboard';
 import { ClientRequestDetail } from './pages/client/ClientRequestDetail';
 import { EmployeeDashboard } from './pages/employee/EmployeeDashboard';
 import { BriefReviewPage } from './pages/employee/BriefReviewPage';
+import { ReportPreviewPage } from './pages/ReportPreviewPage';
 
 export function App() {
   return (
@@ -50,6 +51,15 @@ export function App() {
               element={
                 <ProtectedRoute allowedRole="EMPLOYEE">
                   <BriefReviewPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/reports/:reportId/preview"
+              element={
+                <ProtectedRoute>
+                  <ReportPreviewPage />
                 </ProtectedRoute>
               }
             />

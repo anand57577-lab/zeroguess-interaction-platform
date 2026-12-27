@@ -14,7 +14,7 @@ import {
 import { apiFetch } from '../../api/client';
 import { Layout, LayoutNotification } from '../../components/Layout';
 import { StatusBadge } from '../../components/StatusBadge';
-import { BriefPrintable } from '../../components/BriefPrintable';
+import { ReportAccessCard } from '../../components/ReportAccessCard';
 import { ProjectCommunication } from '../../components/ProjectCommunication';
 import { ActivityTimeline } from '../../components/ActivityTimeline';
 import { AnalysisSkeleton, DetailPageSkeleton } from '../../components/Skeletons';
@@ -346,15 +346,33 @@ export function ClientRequestDetail() {
           </div>
         </section>
 
-        {/* Approved Final Brief (Light Document Surface) */}
-        {request.approvedBrief && (
-          <section aria-label="Approved Final Brief">
-            <BriefPrintable
-              title={request.title}
-              originalText={request.originalText}
-              brief={request.approvedBrief}
+        {/* Approved PDF Report Access Card (Compact — opens dedicated Preview / Download) */}
+        {request.latestReport && (
+          <div className="space-y-3">
+            <ReportAccessCard
+              report={request.latestReport}
+              projectTitle={request.title}
+              perspective="client"
             />
-          </section>
+            {request.reports && request.reports.length > 1 && (
+              <div className="rounded-xl border border-white/[0.08] bg-[#111827] px-4 py-3 text-xs">
+                <span className="font-semibold text-[#94A3B8]">
+                  Previous Approved Report Versions:{' '}
+                </span>
+                <span className="inline-flex flex-wrap gap-2 ml-1">
+                  {request.reports.slice(1).map((r) => (
+                    <Link
+                      key={r.id}
+                      to={`/reports/${r.id}/preview`}
+                      className="rounded-md border border-white/10 bg-[#0D1220] px-2 py-0.5 font-semibold text-[#22D3EE] hover:border-[#22D3EE]/50 transition"
+                    >
+                      v{r.reportVersion} ({new Date(r.approvedAt).toLocaleDateString()})
+                    </Link>
+                  ))}
+                </span>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Pending Clarification Questions */}

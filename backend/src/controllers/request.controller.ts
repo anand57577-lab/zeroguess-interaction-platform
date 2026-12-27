@@ -1,8 +1,9 @@
 import { Request, Response } from 'express';
-import { BriefStatus, Prisma, QuestionStatus, RequestStatus, Role } from '@prisma/client';
+import { BriefStatus, Prisma, QuestionStatus, ReportStatus, RequestStatus, Role } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { buildProjectActivityTimeline, getClientNextStep } from '../lib/activityTimeline';
+import { ensureApprovedReportsForRequest, REPORT_METADATA_SELECT } from '../lib/reportService';
 import { analyzeRequest } from '../llm/analyzer';
 import { LLMAnalysisError } from '../llm/provider';
 import { BriefContent } from '../llm/schemas';
@@ -177,8 +178,36 @@ export async function listOwnRequests(req: Request, res: Response): Promise<void
           },
         },
       },
+      reports: {
+        where: {
+          status: ReportStatus.READY,
+          brief: { status: BriefStatus.APPROVED },
+        },
+        orderBy: [{ reportVersion: 'desc' }, { approvedAt: 'desc' }],
+        take: 1,
+        select: REPORT_METADATA_SELECT,
+      },
     },
   });
+
+  // Lazily ensure reports exist for legacy approved requests
+  for (const r of requests) {
+    if (r.status === RequestStatus.APPROVED && r.reports.length === 0) {
+      await ensureApprovedReportsForRequest(r.id);
+      const created = await prisma.approvedReport.findFirst({
+        where: {
+          requestId: r.id,
+          status: ReportStatus.READY,
+          brief: { status: BriefStatus.APPROVED },
+        },
+        orderBy: [{ reportVersion: 'desc' }, { approvedAt: 'desc' }],
+        select: REPORT_METADATA_SELECT,
+      });
+      if (created) {
+        r.reports.push(created);
+      }
+    }
+  }
 
   const shaped = requests.map((r) => {
     const latestBrief = r.briefs[0] ?? null;
@@ -201,6 +230,7 @@ export async function listOwnRequests(req: Request, res: Response): Promise<void
       pendingQuestionsCount,
       hasApprovedBrief: r.status === RequestStatus.APPROVED,
       latestBriefVersion: latestBrief?.version ?? null,
+      latestReport: r.status === RequestStatus.APPROVED ? r.reports[0] ?? null : null,
       unreadMessagesCount,
       nextStep: getClientNextStep(r.status, pendingQuestionsCount),
       latestEmployeeUpdate: latestEmployeeMsg
@@ -220,6 +250,24 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
   const clientId = req.user!.userId;
   const id = String(req.params.id);
 
+  const precheck = await prisma.projectRequest.findFirst({
+    where: {
+      id,
+      clientId,
+      ...(req.user?.role === Role.DEMO_CLIENT ? { isDemo: true } : {}),
+    },
+    select: { id: true, status: true },
+  });
+
+  if (!precheck) {
+    res.status(404).json({ error: 'Project request not found' });
+    return;
+  }
+
+  if (precheck.status === RequestStatus.APPROVED) {
+    await ensureApprovedReportsForRequest(precheck.id);
+  }
+
   const request = await prisma.projectRequest.findFirst({
     where: {
       id,
@@ -233,6 +281,14 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
       status: true,
       createdAt: true,
       updatedAt: true,
+      reports: {
+        where: {
+          status: ReportStatus.READY,
+          brief: { status: BriefStatus.APPROVED },
+        },
+        orderBy: [{ reportVersion: 'desc' }, { approvedAt: 'desc' }],
+        select: REPORT_METADATA_SELECT,
+      },
       briefs: {
         orderBy: { version: 'desc' },
         select: {
@@ -361,6 +417,9 @@ export async function getOwnRequestById(req: Request, res: Response): Promise<vo
               approvedBy: approvedBrief.approvedBy,
             }
           : null,
+      latestReport:
+        request.status === RequestStatus.APPROVED ? request.reports[0] ?? null : null,
+      reports: request.status === RequestStatus.APPROVED ? request.reports : [],
       questions,
       activities,
       unreadMessagesCount,

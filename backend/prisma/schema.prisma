@@ -42,6 +42,11 @@ enum ChangeSource {
   AI_BRIEF_GENERATION
 }
 
+enum ReportStatus {
+  READY
+  FAILED
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -70,9 +75,10 @@ model ProjectRequest {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  client   User      @relation("ClientRequests", fields: [clientId], references: [id], onDelete: Cascade)
+  client   User             @relation("ClientRequests", fields: [clientId], references: [id], onDelete: Cascade)
   briefs   Brief[]
   messages Message[]
+  reports  ApprovedReport[]
 
   @@index([clientId])
   @@index([status])
@@ -101,6 +107,7 @@ model Brief {
   approvedBy User?                   @relation("ApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   createdBy  User?                   @relation("BriefCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   questions  ClarificationQuestion[]
+  report     ApprovedReport?
 
   @@unique([requestId, version])
   @@index([requestId])
@@ -149,4 +156,29 @@ model Message {
 
   @@index([requestId, createdAt])
   @@index([senderId])
+}
+
+model ApprovedReport {
+  id                String       @id @default(uuid())
+  requestId         String
+  briefId           String       @unique
+  reportVersion     Int
+  title             String
+  status            ReportStatus @default(READY)
+  pdfData           Bytes?
+  riskScore         Int          @default(0)
+  riskLevel         String       @default("VERY_LOW")
+  completenessScore Int          @default(0)
+  errorMessage      String?
+  generatedAt       DateTime?
+  approvedAt        DateTime
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  request ProjectRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  brief   Brief          @relation(fields: [briefId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, reportVersion])
+  @@index([requestId, approvedAt])
+  @@index([status])
 }

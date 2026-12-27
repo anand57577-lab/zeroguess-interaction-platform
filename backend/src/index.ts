@@ -8,6 +8,7 @@ import questionRoutes from './routes/question.routes';
 import adminRoutes from './routes/admin.routes';
 import briefRoutes from './routes/brief.routes';
 import messageRoutes from './routes/message.routes';
+import reportRoutes from './routes/report.routes';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
@@ -31,6 +32,7 @@ app.use('/api/questions', questionRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/briefs', briefRoutes);
 app.use('/api/messages', messageRoutes);
+app.use('/api/reports', reportRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: 'Endpoint not found' });

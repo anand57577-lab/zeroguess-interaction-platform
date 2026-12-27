@@ -3,10 +3,11 @@ import { BriefStatus, ChangeSource, Prisma, QuestionStatus, Role } from '@prisma
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { diffBriefContents } from '../lib/diffBriefs';
+import { computeDeterministicRiskScore } from '../lib/riskScoring';
 import { LLMAnalysisError } from '../llm/provider';
 import { BriefContent, briefContentSchema } from '../llm/schemas';
 import { analyzeScopeAndRisks, generateStructuredBrief } from '../llm/round3Analyzer';
-import { riskAnalysisSchema, structuredBriefSchema } from '../llm/round3Schemas';
+import { RiskAnalysis, riskAnalysisSchema, StructuredBrief, structuredBriefSchema } from '../llm/round3Schemas';
 
 export const updateStructuredBriefSchema = z.object({
   structuredBrief: structuredBriefSchema,
@@ -295,9 +296,16 @@ export async function runRiskAnalysis(req: Request, res: Response): Promise<void
       },
     });
 
+    const riskScore = computeDeterministicRiskScore({
+      content,
+      structuredBrief: (brief.structuredBrief as unknown as StructuredBrief | null) ?? null,
+      riskAnalysis,
+    });
+
     res.json({
       message: 'Scope and risk analysis completed.',
       riskAnalysis,
+      riskScore,
     });
   } catch (err) {
     const llmErr =
@@ -318,7 +326,12 @@ export async function saveRiskAnalysis(req: Request, res: Response): Promise<voi
 
   const brief = await prisma.brief.findUnique({
     where: { id: briefId },
-    select: { id: true, request: { select: { isDemo: true } } },
+    select: {
+      id: true,
+      content: true,
+      structuredBrief: true,
+      request: { select: { isDemo: true } },
+    },
   });
 
   if (!brief || (req.user?.role === Role.DEMO_EMPLOYEE && !brief.request.isDemo)) {
@@ -333,8 +346,15 @@ export async function saveRiskAnalysis(req: Request, res: Response): Promise<voi
     },
   });
 
+  const riskScore = computeDeterministicRiskScore({
+    content: brief.content as unknown as BriefContent,
+    structuredBrief: (brief.structuredBrief as unknown as StructuredBrief | null) ?? null,
+    riskAnalysis,
+  });
+
   res.json({
     message: 'Risk observations updated.',
     riskAnalysis: updated.riskAnalysis,
+    riskScore,
   });
 }

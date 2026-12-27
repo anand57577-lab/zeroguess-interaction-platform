@@ -13,6 +13,7 @@ import {
   updateBriefContent,
   updateBriefSchema,
 } from '../controllers/admin.controller';
+import { generateReportForApprovedBrief } from '../controllers/report.controller';
 import {
   createBriefVersion,
   createVersionSchema,
@@ -45,5 +46,6 @@ router.post(
 );
 router.post('/:id/reanalyze', llmLimiter, asyncHandler(reanalyzeBrief));
 router.post('/:id/approve', asyncHandler(approveBrief));
+router.post('/:id/report/generate', asyncHandler(generateReportForApprovedBrief));
 
 export default router;

@@ -44,6 +44,7 @@ export const riskObservationSchema = z.object({
   severity: riskSeveritySchema,
   title: z.string().min(1),
   explanation: z.string().min(1),
+  impact: z.string().optional(),
   suggestedAction: z.string().min(1),
   relatedItemIds: z.array(z.string()).default([]),
   status: riskStatusSchema.default('OPEN'),

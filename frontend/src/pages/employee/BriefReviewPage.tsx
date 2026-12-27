@@ -9,7 +9,6 @@ import {
   GitCompare,
   Layers,
   MessageSquare,
-  Printer,
   RefreshCw,
   Save,
   ShieldAlert,
@@ -19,7 +18,7 @@ import { apiFetch } from '../../api/client';
 import { Layout } from '../../components/Layout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { AnalysisSkeleton, DetailPageSkeleton } from '../../components/Skeletons';
-import { BriefPrintable } from '../../components/BriefPrintable';
+import { ReportAccessCard } from '../../components/ReportAccessCard';
 import { ProjectCommunication } from '../../components/ProjectCommunication';
 import { ActivityTimeline } from '../../components/ActivityTimeline';
 import { SourceQuoteViewer } from '../../components/employee/SourceQuoteViewer';
@@ -33,11 +32,12 @@ import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
 import { ErrorState } from '../../components/ui/States';
 import { computeCompletenessScore } from '../../lib/completeness';
+import { computeDeterministicRiskScore } from '../../lib/riskScoring';
 import { getFriendlyErrorMessage } from '../../lib/errors';
 import { useToast } from '../../context/ToastContext';
 import { AdminRequestDetailData, BriefContent, BriefData } from '../../types';
 
-type WorkspaceTab = 'analysis' | 'brief' | 'risks' | 'preview';
+type WorkspaceTab = 'analysis' | 'brief' | 'risks';
 
 export function BriefReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -111,9 +111,6 @@ export function BriefReviewPage() {
         setSelectedBriefId(targetBrief.id);
         setDraftContent(targetBrief.content);
         setDirty(false);
-        if (targetBrief.status === 'APPROVED') {
-          setActiveTab('preview');
-        }
       }
     } catch (err) {
       const msg = getFriendlyErrorMessage(err, 'load');
@@ -155,11 +152,6 @@ export function BriefReviewPage() {
     setDirty(false);
     setActiveQuote(null);
     setActiveTone(null);
-    if (brief.status === 'APPROVED') {
-      setActiveTab('preview');
-    } else if (activeTab === 'preview') {
-      setActiveTab('analysis');
-    }
   }
 
   async function handleSave() {
@@ -293,6 +285,15 @@ export function BriefReviewPage() {
   }
 
   const completeness = draftContent ? computeCompletenessScore(draftContent) : null;
+  const activeRiskScore =
+    activeBrief && draftContent
+      ? computeDeterministicRiskScore({
+          content: draftContent,
+          structuredBrief: activeBrief.structuredBrief,
+          riskAnalysis: activeBrief.riskAnalysis,
+        })
+      : null;
+  const visibleReport = activeBrief?.report ?? request.latestReport ?? null;
 
   return (
     <Layout
@@ -323,6 +324,21 @@ export function BriefReviewPage() {
                 {completeness && (
                   <span className="inline-flex items-center gap-2 rounded-full border border-[#22D3EE]/30 bg-[#22D3EE]/10 px-3 py-0.5 text-xs font-bold text-[#67E8F9] tabular-nums">
                     {completeness.score}% Complete
+                  </span>
+                )}
+                {activeRiskScore && (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-xs font-bold tabular-nums ${
+                      activeRiskScore.level === 'CRITICAL'
+                        ? 'border-red-500/35 bg-red-500/15 text-red-300'
+                        : activeRiskScore.level === 'HIGH'
+                        ? 'border-orange-500/35 bg-orange-500/15 text-orange-300'
+                        : activeRiskScore.level === 'MODERATE'
+                        ? 'border-yellow-500/35 bg-yellow-500/15 text-yellow-300'
+                        : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                    }`}
+                  >
+                    Risk {activeRiskScore.score}/100 · {activeRiskScore.levelLabel}
                   </span>
                 )}
               </div>
@@ -544,6 +560,29 @@ export function BriefReviewPage() {
           <AnalysisSkeleton message="Re-analyzing original request with client answers..." />
         )}
 
+        {/* Compact Approved Report Card (No inline report contents) */}
+        {visibleReport && (
+          <ReportAccessCard
+            report={visibleReport}
+            projectTitle={request.title}
+            perspective="employee"
+            onRetried={(updated) => {
+              setRequest((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      latestReport:
+                        prev.latestReport?.id === updated.id ? updated : prev.latestReport,
+                      briefs: prev.briefs.map((b) =>
+                        b.id === updated.briefId ? { ...b, report: updated } : b
+                      ),
+                    }
+                  : prev
+              );
+            }}
+          />
+        )}
+
         {/* Workspace Sub-navigation Tabs */}
         {activeBrief && !reanalyzing && (
           <>
@@ -568,12 +607,7 @@ export function BriefReviewPage() {
                     id: 'risks' as WorkspaceTab,
                     label: 'Risk Analysis',
                     icon: ShieldAlert,
-                    count: activeBrief.riskAnalysis?.risks.length,
-                  },
-                  {
-                    id: 'preview' as WorkspaceTab,
-                    label: isApproved ? 'Approved Final Brief' : 'Print / Brief Preview',
-                    icon: Printer,
+                    count: activeRiskScore ? activeRiskScore.score : activeBrief.riskAnalysis?.risks.length,
                   },
                 ] as const
               ).map((tab) => {
@@ -598,7 +632,7 @@ export function BriefReviewPage() {
                     <span>{tab.label}</span>
                     {'count' in tab && typeof tab.count === 'number' && (
                       <span className="rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] tabular-nums">
-                        {tab.count}
+                        {tab.id === 'risks' && activeRiskScore ? `${tab.count}/100` : tab.count}
                       </span>
                     )}
                   </button>
@@ -676,32 +710,25 @@ export function BriefReviewPage() {
             >
               <RiskAnalysisPanel
                 briefId={activeBrief.id}
+                briefContent={draftContent ?? activeBrief.content}
+                structuredBrief={activeBrief.structuredBrief}
                 initialAnalysis={activeBrief.riskAnalysis}
-                onUpdated={(ra) =>
+                initialScore={activeBrief.riskScore}
+                readOnly={readOnly}
+                onUpdated={(ra, rs) =>
                   setRequest((prev) =>
                     prev
                       ? {
                           ...prev,
                           briefs: prev.briefs.map((b) =>
-                            b.id === activeBrief.id ? { ...b, riskAnalysis: ra } : b
+                            b.id === activeBrief.id
+                              ? { ...b, riskAnalysis: ra, riskScore: rs ?? b.riskScore }
+                              : b
                           ),
                         }
                       : prev
                   )
                 }
-              />
-            </div>
-
-            {/* Tab 4: Printable / Approved Final Brief */}
-            <div
-              role="tabpanel"
-              hidden={activeTab !== 'preview'}
-              className={activeTab === 'preview' ? 'zg-page-enter' : 'hidden'}
-            >
-              <BriefPrintable
-                title={request.title}
-                originalText={request.originalText}
-                brief={activeBrief}
               />
             </div>
           </>

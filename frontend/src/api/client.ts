@@ -64,3 +64,62 @@ export async function apiFetch<T>(
 
   return json as T;
 }
+
+export async function apiFetchBlob(
+  path: string,
+  options: RequestInit = {}
+): Promise<{ blob: Blob; filename: string | null }> {
+  const token = getStoredToken();
+  const headers = new Headers(options.headers);
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    let errMsg = `Request failed with status ${response.status}`;
+    if (text) {
+      try {
+        const parsed = JSON.parse(text) as { error?: string };
+        if (parsed.error) errMsg = parsed.error;
+      } catch {
+        // ignore
+      }
+    }
+    throw new ApiError(response.status, errMsg);
+  }
+
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const match = /filename="([^"]+)"/i.exec(disposition);
+  const blob = await response.blob();
+  return { blob, filename: match?.[1] ?? null };
+}
+
+export async function downloadAuthenticatedReportPdf(
+  reportId: string,
+  fallbackProjectTitle?: string
+): Promise<void> {
+  const { blob, filename } = await apiFetchBlob(`/api/reports/${reportId}/download`);
+  const cleanTitle = (fallbackProjectTitle || 'Project_Report')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60);
+  const targetName = filename || `ZEROGUESS_${cleanTitle || 'Project_Report'}.pdf`;
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = targetName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+}

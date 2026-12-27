@@ -5,11 +5,13 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  Download,
+  ExternalLink,
   Inbox,
   MessageSquare,
   Sparkles,
 } from 'lucide-react';
-import { apiFetch } from '../../api/client';
+import { apiFetch, downloadAuthenticatedReportPdf } from '../../api/client';
 import { Layout, LayoutNotification } from '../../components/Layout';
 import { StatusBadge } from '../../components/StatusBadge';
 import { CardListSkeleton } from '../../components/Skeletons';
@@ -458,13 +460,46 @@ export function EmployeeDashboard() {
                             </td>
 
                             <td className="px-5 py-4 whitespace-nowrap text-right">
-                              <Link
-                                to={`/employee/requests/${req.id}`}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#161F33] border border-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#8B5CF6]/50 hover:bg-[#8B5CF6]/20 transition"
-                              >
-                                {req.status === 'APPROVED' ? 'View Brief' : 'Review'}
-                                <ArrowRight className="h-3.5 w-3.5 text-[#22D3EE]" />
-                              </Link>
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {req.latestReport && req.latestReport.status === 'READY' && (
+                                  <>
+                                    <Link
+                                      to={`/reports/${req.latestReport.id}/preview`}
+                                      title="Preview PDF Report"
+                                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#0D1220] px-2.5 py-1.5 text-xs font-semibold text-[#CBD5E1] hover:border-[#22D3EE]/50 hover:text-[#F8FAFC] transition"
+                                    >
+                                      <ExternalLink className="h-3 w-3 text-[#22D3EE]" />
+                                      Preview
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      title="Download PDF Report"
+                                      onClick={() => {
+                                        void downloadAuthenticatedReportPdf(
+                                          req.latestReport!.id,
+                                          req.title
+                                        ).catch((err) =>
+                                          showToast(
+                                            getFriendlyErrorMessage(err, 'load'),
+                                            'error'
+                                          )
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition cursor-pointer"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                      PDF
+                                    </button>
+                                  </>
+                                )}
+                                <Link
+                                  to={`/employee/requests/${req.id}`}
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#161F33] border border-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#8B5CF6]/50 hover:bg-[#8B5CF6]/20 transition"
+                                >
+                                  {req.status === 'APPROVED' ? 'View' : 'Review'}
+                                  <ArrowRight className="h-3.5 w-3.5 text-[#22D3EE]" />
+                                </Link>
+                              </div>
                             </td>
                           </tr>
                         );

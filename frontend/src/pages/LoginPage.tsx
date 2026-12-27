@@ -12,15 +12,14 @@ export function LoginPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const employeeDemoCredentials = import.meta.env.DEV
-    ? { email: 'employee@zeroguess.dev', password: 'Password123!' }
-    : import.meta.env.VITE_DEMO_EMPLOYEE_EMAIL &&
-      import.meta.env.VITE_DEMO_EMPLOYEE_PASSWORD
-    ? {
-        email: import.meta.env.VITE_DEMO_EMPLOYEE_EMAIL,
-        password: import.meta.env.VITE_DEMO_EMPLOYEE_PASSWORD,
-      }
-    : null;
+  const employeeDemoCredentials =
+    import.meta.env.VITE_DEMO_EMPLOYEE_EMAIL &&
+    import.meta.env.VITE_DEMO_EMPLOYEE_PASSWORD
+      ? {
+          email: import.meta.env.VITE_DEMO_EMPLOYEE_EMAIL,
+          password: import.meta.env.VITE_DEMO_EMPLOYEE_PASSWORD,
+        }
+      : { email: 'employee@zeroguess.dev', password: 'Password123!' };
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -163,11 +162,7 @@ export function LoginPage() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
               Demo Credentials
             </p>
-            <div
-              className={`mt-3 grid gap-2.5 ${
-                employeeDemoCredentials ? 'grid-cols-2' : 'grid-cols-1'
-              }`}
-            >
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => fillDemo('CLIENT')}
@@ -175,15 +170,13 @@ export function LoginPage() {
               >
                 Fill Client Demo
               </button>
-              {employeeDemoCredentials && (
-                <button
-                  type="button"
-                  onClick={() => fillDemo('EMPLOYEE')}
-                  className="rounded-xl border border-white/10 bg-[#0D1220] px-3 py-2.5 text-xs font-semibold text-[#CBD5E1] hover:border-[#22D3EE]/50 hover:text-[#F8FAFC] hover:bg-[#161F33] transition cursor-pointer"
-                >
-                  Fill Employee Demo
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => fillDemo('EMPLOYEE')}
+                className="rounded-xl border border-white/10 bg-[#0D1220] px-3 py-2.5 text-xs font-semibold text-[#CBD5E1] hover:border-[#22D3EE]/50 hover:text-[#F8FAFC] hover:bg-[#161F33] transition cursor-pointer"
+              >
+                Fill Employee Demo
+              </button>
             </div>
           </div>
 
